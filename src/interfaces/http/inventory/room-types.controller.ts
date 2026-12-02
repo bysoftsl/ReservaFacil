@@ -1,0 +1,44 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { ServerResponse } from 'node:http';
+import { InventoryService } from '../../../application/use-cases/inventory.service';
+import { Roles } from '../../../infrastructure/auth/auth.decorators';
+import { IdParamsDto } from '../id.dto';
+import { InventoryPageDto, readPage, toPage } from './inventory-page.dto';
+import { CreateRoomTypeDto, UpdateRoomTypeDto } from './room-type.dto';
+
+@Controller('tipos-habitacion')
+@Roles('administrador')
+export class RoomTypesController {
+  constructor(private readonly inventory: InventoryService) {}
+
+  @Get()
+  @Roles('administrador', 'recepcionista')
+  async list(@Query() query: InventoryPageDto) {
+    const rows = await this.inventory.listRoomTypes(readPage(query, 'room-types'));
+    return toPage(rows, query.limit, 'room-types');
+  }
+
+  @Get(':id')
+  @Roles('administrador', 'recepcionista')
+  get(@Param() { id }: IdParamsDto) {
+    return this.inventory.getRoomType(id);
+  }
+
+  @Post()
+  async create(@Body() body: CreateRoomTypeDto, @Res({ passthrough: true }) response: ServerResponse) {
+    const type = await this.inventory.createRoomType(body);
+    response.setHeader('Location', `/api/v1/tipos-habitacion/${type.id}`);
+    return type;
+  }
+
+  @Patch(':id')
+  update(@Param() { id }: IdParamsDto, @Body() body: UpdateRoomTypeDto) {
+    return this.inventory.updateRoomType(id, body);
+  }
+
+  @Post(':id/desactivar')
+  @HttpCode(200)
+  deactivate(@Param() { id }: IdParamsDto) {
+    return this.inventory.updateRoomType(id, { active: false });
+  }
+}

@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Header, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import type { LoginCommand } from '../../application/use-cases/login.use-case';
+import { Public } from './auth.decorators';
 
 export interface LoginResponse {
   readonly accessToken: string;
@@ -13,6 +14,7 @@ export class AuthController {
   constructor(private readonly loginUseCase: LoginUseCase) {}
 
   @Post('login')
+  @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   async login(@Body() body: unknown): Promise<LoginResponse> {

@@ -8,11 +8,11 @@ API REST para gestionar el inventario de habitaciones de un hotel boutique.
 
 ## Arranque local
 
-Requiere Node.js 22.18+ (serie 22) o 24+ y una base de datos MySQL/MariaDB vacía (`utf8mb4`). Desde la raíz del repositorio:
+Requiere Node.js 22.18+ (serie 22) o 24+ y una base de datos MySQL/MariaDB (`utf8mb4`, InnoDB y restricciones `CHECK`). Desde la raíz del repositorio:
 
 ```powershell
 npm ci
-Copy-Item .env.example .env   # completa DB_NAME, DB_USER, DB_PASSWORD y JWT_SECRET
+Copy-Item .env.example .env   # completa DB_TYPE, DB_NAME, DB_USER, DB_PASSWORD y JWT_SECRET
 npm run build
 npm run migration:run
 npm start
@@ -22,11 +22,34 @@ npm start
 
 Migraciones (compilan antes de ejecutarse): `npm run migration:generate -- src/infrastructure/persistence/typeorm/migrations/<Nombre>`, `npm run migration:run` y `npm run migration:revert`.
 
+`DB_TYPE` admite `mysql` (predeterminado) o `mariadb`: selecciona el motor real para evitar diferencias falsas al generar migraciones. Las columnas `DATE` se leen como cadenas de calendario, sin conversión de zona horaria; las marcas `DATETIME(3)` se serializan en UTC.
+
 Administrador de desarrollo: con la base migrada, `npm run seed:admin` crea el usuario `admin` (rol `administrador`) con la contraseña conocida definida en `src/scripts/seed-admin.ts`, guardada con bcrypt (10 rondas). Si `admin` ya existe no cambia nada y, con `NODE_ENV=production`, se niega a ejecutarse.
 
 Inicio de sesión: `POST http://localhost:3000/api/v1/auth/login` con `{"username":"admin","password":"..."}` devuelve `200` con `{"accessToken":"<JWT>","tokenType":"Bearer","expiresIn":3600}`. Las credenciales no aceptadas (cuenta inexistente, inactiva o contraseña incorrecta) reciben el mismo `400` genérico.
 
-Comprobaciones: `npm test` (las pruebas de integración usan la base de `.env` ya migrada), `npm run lint` y `npm run format:check`.
+Comprobaciones: `npm run build`, `npm test` (Jest sobre `dist`), `node --test` (dominio e integración) y `npx eslint .`. Las pruebas existentes de integración leen la base de `.env`; la nueva [prueba de inventario](../test/integration/inventory.test.mjs) crea, migra y elimina su propia base temporal y requiere permisos `CREATE DATABASE`/`DROP DATABASE`. Para ejecutar solo esa prueba: `node --test test/integration/inventory.test.mjs`, después de compilar.
+
+## Inventario — Tarea 6
+
+[InventoryModule](../src/infrastructure/inventory/inventory.module.ts) registra los controladores y conecta el [servicio](../src/application/use-cases/inventory.service.ts) con el puerto transaccional y TypeORM. Ejecuta `npm run migration:run` antes de usar las nuevas rutas.
+
+Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization: Bearer <JWT>`:
+
+| Recurso | Operaciones |
+| --- | --- |
+| `/tipos-habitacion` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` |
+| `/habitaciones` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar`; `PATCH /:id/estado-operativo` |
+| Bloqueos | `POST /habitaciones/:id/bloqueos`; `GET/PATCH/DELETE /bloqueos/:id` |
+
+- Administración realiza las escrituras. Recepción puede usar los `GET` y cambiar el estado operativo. Login y `/health` siguen siendo públicos. Los guards comprueban también que la cuenta continúe activa y que su rol coincida con el JWT.
+- Tipos: `{"name":"Doble","maxCapacity":2,"description":"Dos camas"}`. Habitaciones: `{"number":"101","roomTypeId":"1","capacity":2,"location":"Planta 1","operationalState":"lista_para_ocupar"}`. Los identificadores son cadenas, las capacidades enteros positivos y `description` admite `null`.
+- El `PATCH` ordinario no acepta `operationalState`. Su endpoint específico recibe `{"operationalState":"pendiente_de_limpieza"}`; la máquina de estados valida la transición y un rechazo devuelve `409` sin cambios. Un estado inicial prohibido devuelve `422`. La capacidad de una habitación no puede superar la del tipo.
+- Bloqueos: `{"startsOn":"2027-01-10","endsOn":"2027-01-12"}` representa `[inicio, fin)`; omitir `endsOn` o enviarlo como `null` crea un bloqueo indefinido. Fechas inválidas: `400`; fin no posterior al inicio: `422`. `DELETE` registra `releasedAt`, conserva el historial y devuelve `204`.
+- Las altas devuelven `201` con `Location`. Los listados aceptan `limit` (1–100, por defecto 25) y `cursor`; devuelven `{items,nextCursor}` en orden de ID ascendente. Un cursor no puede reutilizarse en otra colección.
+- **RF-065 pendiente:** bloqueos nuevos y su edición, desactivaciones, reducciones de capacidad y cambios de tipo de una habitación devuelven `409` por defecto. `PATCH ... {"active":true}` permite reactivar; desactivar no borra ni cambia el estado operativo. No hay cascada de desactivación del tipo sobre sus habitaciones.
+- **Solo para pruebas aisladas:** `NODE_ENV=test` junto con `INVENTORY_TEST_WRITES=true` habilita las operaciones pendientes para probar su persistencia. La aplicación rechaza esta opción fuera de `test`. No habilita RF-065 ni debe usarse con reservas reales; la simulación de compromisos se implementará en la Tarea 8.
+- Las escrituras adquieren primero `availability_guard.id=1` en una transacción `REPEATABLE READ`; el estado se lee bloqueado y se guarda en la misma transacción. Si falta la fila de control, la operación falla sin escribir.
 
 ## Stack objetivo
 

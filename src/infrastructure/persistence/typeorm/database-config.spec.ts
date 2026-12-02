@@ -12,12 +12,18 @@ const validEnv = {
 describe('parseDatabaseConfig', () => {
   it('maps the DB_* variables to a typed configuration', () => {
     expect(parseDatabaseConfig(validEnv)).toEqual({
+      type: 'mysql',
       host: '127.0.0.1',
       port: 3307,
       database: 'reservafacil',
       username: 'app',
       password: 'secret',
     });
+  });
+
+  it('selects the MariaDB driver explicitly and rejects unsupported drivers', () => {
+    expect(parseDatabaseConfig({ ...validEnv, DB_TYPE: 'mariadb' }).type).toBe('mariadb');
+    expect(() => parseDatabaseConfig({ ...validEnv, DB_TYPE: 'sqlite' })).toThrow('DB_TYPE must be mysql or mariadb.');
   });
 
   it('defaults the port to 3306 and accepts an empty password', () => {
