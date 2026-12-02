@@ -2,11 +2,14 @@ import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import type { DatabaseConfig } from './database-config';
 import { AvailabilityGuard } from './entities/availability-guard.entity';
+import { RoomBlock } from './entities/room-block.entity';
+import { RoomType } from './entities/room-type.entity';
+import { Room } from './entities/room.entity';
 import { StaffUser } from './entities/staff-user.entity';
 
 export function createDataSourceOptions(database: DatabaseConfig): DataSourceOptions {
   return {
-    type: 'mysql',
+    type: database.type,
     host: database.host,
     port: database.port,
     username: database.username,
@@ -14,8 +17,10 @@ export function createDataSourceOptions(database: DatabaseConfig): DataSourceOpt
     database: database.database,
     charset: 'utf8mb4',
     timezone: 'Z',
+    // DATE values are hotel calendar dates, not UTC instants.
+    dateStrings: ['DATE'],
     synchronize: false,
-    entities: [StaffUser, AvailabilityGuard],
+    entities: [StaffUser, AvailabilityGuard, RoomType, Room, RoomBlock],
     // Compiled migrations next to this file; the TypeORM CLI and the application both run from dist.
     migrations: [join(__dirname, 'migrations', '*.js')],
   };

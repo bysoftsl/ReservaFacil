@@ -1,0 +1,58 @@
+import type { RoomState } from '../../../domain/stay-state-machine';
+
+export const INVENTORY_PORT = Symbol('INVENTORY_PORT');
+export const INVENTORY_TEST_WRITES = Symbol('INVENTORY_TEST_WRITES');
+
+export interface RoomTypeData {
+  id: string;
+  name: string;
+  description: string | null;
+  maxCapacity: number;
+  active: boolean;
+}
+
+export interface RoomData {
+  id: string;
+  number: string;
+  roomTypeId: string;
+  capacity: number;
+  location: string;
+  description: string | null;
+  active: boolean;
+  operationalState: RoomState;
+}
+
+export interface RoomBlockData {
+  id: string;
+  roomId: string;
+  startsOn: string;
+  endsOn: string | null;
+  releasedAt: string | null;
+}
+
+export type InventoryWrite<T extends { id: string }> = Omit<T, 'id'> & { id?: string };
+
+export interface InventoryPageRequest {
+  limit: number;
+  after?: string;
+}
+
+interface InventoryReader {
+  findRoomType(id: string): Promise<RoomTypeData | null>;
+  findRoom(id: string): Promise<RoomData | null>;
+  findBlock(id: string): Promise<RoomBlockData | null>;
+  listRoomTypes(page: InventoryPageRequest): Promise<RoomTypeData[]>;
+  listRooms(page: InventoryPageRequest): Promise<RoomData[]>;
+}
+
+export interface InventoryTransaction extends InventoryReader {
+  roomsWithType(roomTypeId: string): Promise<RoomData[]>;
+  saveRoomType(data: InventoryWrite<RoomTypeData>): Promise<RoomTypeData>;
+  saveRoom(data: InventoryWrite<RoomData>): Promise<RoomData>;
+  saveBlock(data: InventoryWrite<RoomBlockData>): Promise<RoomBlockData>;
+}
+
+export interface InventoryPort extends InventoryReader {
+  // Acquires the hotel inventory guard before reading or writing, and rolls back on failure.
+  transaction<T>(operation: (inventory: InventoryTransaction) => Promise<T>): Promise<T>;
+}

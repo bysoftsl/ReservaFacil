@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ACCESS_TOKEN_ISSUER_PORT } from '../../application/ports/out/access-token-issuer.port';
@@ -11,6 +12,7 @@ import { TypeOrmStaffCredentialsRepository } from '../persistence/typeorm/staff-
 import { BcryptPasswordHasher } from '../security/bcrypt-password-hasher.adapter';
 import { JwtAccessTokenIssuer } from '../security/jwt-access-token-issuer.adapter';
 import { AuthController } from './auth.controller';
+import { JwtAuthGuard, RolesGuard } from './auth.guards';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { AuthController } from './auth.controller';
   ],
   controllers: [AuthController],
   providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
     LoginUseCase,
     { provide: STAFF_CREDENTIALS_PORT, useClass: TypeOrmStaffCredentialsRepository },
     { provide: PASSWORD_HASHER_PORT, useClass: BcryptPasswordHasher },
