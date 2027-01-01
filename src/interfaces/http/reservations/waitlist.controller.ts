@@ -1,8 +1,9 @@
 import { Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import { IsIn } from 'class-validator';
 import type { ServerResponse } from 'node:http';
-import type { WaitlistState } from '../../../application/ports/out/reservations.port';
+import type { ReservationData, WaitlistState } from '../../../application/ports/out/reservations.port';
 import { WaitlistService } from '../../../application/use-cases/waitlist.service';
+import { Audited, AuditedList } from '../../../infrastructure/audit/audited.decorator';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
@@ -24,6 +25,7 @@ export class WaitlistController {
   constructor(private readonly waitlist: WaitlistService) {}
 
   @Get()
+  @AuditedList('solicitud_en_espera')
   async list(@Query() query: WaitlistListDto) {
     const collection = `waitlist:${query.status ?? ''}`;
     const rows = await this.waitlist.list({ ...readPage(query, collection), status: query.status });
@@ -31,11 +33,20 @@ export class WaitlistController {
   }
 
   @Get(':id')
+  @Audited({ action: 'consultar_huesped', resource: 'solicitud_en_espera', query: true })
   get(@Param() { id }: IdParamsDto) {
     return this.waitlist.get(id);
   }
 
   @Post(':id/confirmar')
+  @Audited<ReservationData>({
+    action: 'confirmar_solicitud_en_espera',
+    resource: 'solicitud_en_espera',
+    describe: (reservation, id) => [
+      { action: 'confirmar_solicitud_en_espera', resourceType: 'solicitud_en_espera', resourceId: id },
+      { action: 'crear_reserva', resourceType: 'reserva', resourceId: reservation.id },
+    ],
+  })
   async confirm(
     @Param() { id }: IdParamsDto,
     @CurrentStaff() staff: AuthenticatedStaff,
@@ -47,6 +58,7 @@ export class WaitlistController {
   }
 
   @Post(':id/retirar')
+  @Audited({ action: 'retirar_solicitud_en_espera', resource: 'solicitud_en_espera' })
   @HttpCode(200)
   withdraw(@Param() { id }: IdParamsDto) {
     return this.waitlist.withdraw(id);

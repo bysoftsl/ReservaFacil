@@ -9,6 +9,11 @@ const hotelClock = new Intl.DateTimeFormat('sv-SE', {
   timeStyle: 'short',
 });
 
+/** Instant at which a hotel date starts. Ecuador's mainland is always at UTC-5. */
+export function hotelDayStart(date: string): Date {
+  return new Date(`${date}T00:00:00-05:00`);
+}
+
 @Injectable()
 export class HotelCalendarAdapter implements HotelCalendarPort {
   now(): HotelMoment {

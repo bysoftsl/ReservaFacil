@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res } 
 import type { ServerResponse } from 'node:http';
 import { ReservationChangesService } from '../../../application/use-cases/reservation-changes.service';
 import type { ChangeOutcome } from '../../../application/use-cases/reservation-changes.service';
+import { Audited } from '../../../infrastructure/audit/audited.decorator';
+import type { AuditEntry } from '../../../infrastructure/audit/audited.decorator';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
@@ -21,6 +23,7 @@ export class ReservationChangesController {
   constructor(private readonly changes: ReservationChangesService) {}
 
   @Put('reservas/:id/habitacion')
+  @Audited({ action: 'asignar_habitacion', resource: 'reserva' })
   @Roles('administrador', 'recepcionista')
   async assignRoom(
     @Param() { id }: IdParamsDto,
@@ -31,6 +34,7 @@ export class ReservationChangesController {
   }
 
   @Patch('reservas/:id')
+  @Audited({ action: 'modificar_reserva', resource: 'reserva', fields: true, describe: describeChange })
   @Roles('administrador', 'recepcionista')
   async modify(
     @Param() { id }: IdParamsDto,
@@ -47,6 +51,7 @@ export class ReservationChangesController {
   }
 
   @Post('reservas/:id/cancelar')
+  @Audited({ action: 'cancelar_reserva', resource: 'reserva' })
   @HttpCode(200)
   async cancel(
     @Param() { id }: IdParamsDto,
@@ -70,12 +75,21 @@ export class ReservationChangesController {
   }
 
   @Post('solicitudes-de-cambio/:id/aprobar')
+  @Audited<ChangeOutcome>({
+    action: 'aprobar_cambio',
+    resource: 'solicitud_de_cambio',
+    describe: (outcome, id) => [
+      { action: 'aprobar_cambio', resourceType: 'solicitud_de_cambio', resourceId: id },
+      ...describeChange(outcome),
+    ],
+  })
   @HttpCode(200)
   async approve(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {
     return toOutcomeResponse(await this.changes.approve(staff, id));
   }
 
   @Post('solicitudes-de-cambio/:id/rechazar')
+  @Audited({ action: 'rechazar_cambio', resource: 'solicitud_de_cambio' })
   @HttpCode(200)
   reject(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {
     return this.changes.reject(staff, id);
@@ -94,5 +108,24 @@ function toOutcomeResponse(outcome: ChangeOutcome) {
         reserva: toReservationResponse(outcome.reservation),
         solicitudEnEspera: outcome.request,
       };
+  }
+}
+
+/** What a change did to the reservation, which may have been cancelled instead (RF-034, RF-035). */
+function describeChange(outcome: ChangeOutcome): AuditEntry[] {
+  switch (outcome.kind) {
+    case 'updated':
+      return [{ action: 'modificar_reserva', resourceType: 'reserva', resourceId: outcome.reservation.id }];
+    case 'pending':
+      return [{ action: 'solicitar_cambio', resourceType: 'reserva', resourceId: outcome.request.reservationId }];
+    case 'waitlisted':
+      return [
+        { action: 'cancelar_reserva', resourceType: 'reserva', resourceId: outcome.reservation.id },
+        {
+          action: 'crear_solicitud_en_espera',
+          resourceType: 'solicitud_en_espera',
+          resourceId: outcome.request.id,
+        },
+      ];
   }
 }

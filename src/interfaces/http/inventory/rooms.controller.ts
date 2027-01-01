@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
+import type { RoomBlockData } from '../../../application/ports/out/inventory.port';
 import { InventoryService } from '../../../application/use-cases/inventory.service';
+import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
@@ -27,6 +29,7 @@ export class RoomsController {
   }
 
   @Post()
+  @Audited({ action: 'crear_habitacion', resource: 'habitacion' })
   async create(
     @CurrentStaff() staff: AuthenticatedStaff,
     @Body() body: CreateRoomDto,
@@ -38,17 +41,20 @@ export class RoomsController {
   }
 
   @Patch(':id')
+  @Audited({ action: 'modificar_habitacion', resource: 'habitacion', fields: true })
   update(@Param() { id }: IdParamsDto, @Body() body: UpdateRoomDto) {
     return this.inventory.updateRoom(id, body);
   }
 
   @Post(':id/desactivar')
+  @Audited({ action: 'desactivar_habitacion', resource: 'habitacion' })
   @HttpCode(200)
   deactivate(@Param() { id }: IdParamsDto) {
     return this.inventory.updateRoom(id, { active: false });
   }
 
   @Patch(':id/estado-operativo')
+  @Audited({ action: 'cambiar_estado_habitacion', resource: 'habitacion' })
   @Roles('administrador', 'recepcionista')
   changeState(
     @Param() { id }: IdParamsDto,
@@ -59,6 +65,11 @@ export class RoomsController {
   }
 
   @Post(':id/bloqueos')
+  @Audited<RoomBlockData>({
+    action: 'crear_bloqueo',
+    resource: 'habitacion',
+    describe: ({ id }) => [{ action: 'crear_bloqueo', resourceType: 'bloqueo', resourceId: id }],
+  })
   async createBlock(
     @Param() { id }: IdParamsDto,
     @Body() body: CreateRoomBlockDto,

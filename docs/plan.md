@@ -60,7 +60,7 @@ Migraciones versionadas, `synchronize: false` y `utf8mb4`. Identificadores `BIGI
 | `pricing_rule` | Impuesto o cargo con nombre único, modalidad (porcentaje, fijo por estancia o fijo por noche), `value DECIMAL(19,6)` (porcentaje o importe según la modalidad), si se calcula sobre los cargos y estado activo. Solo Administración escribe. |
 | `reservation_price` / `reservation_price_line` | Versión de cálculo por reserva (`UNIQUE (reservation_id, version)`), subtotal y total; líneas con la noche o concepto aplicado y el importe exacto. Guardar los valores usados, no solo referencias a una tarifa editable. |
 | `payment_movement` | `reservation_id` y `recorded_by` como FK; tipo de movimiento (`anticipo`, `pago_parcial`, `pago_completo`, `reembolso`), `amount_usd DECIMAL(13,2)` positivo, medio de pago, referencia opcional, motivo (obligatorio en un reembolso) y fecha de registro. Solo se insertan filas. Registrar no equivale a ejecutar ni autorizar el pago o reembolso. |
-| `audit_event` | Fecha, acción, resultado, `actor_id NULL`, tipo e ID del recurso cuando se conozcan, y `request_id CHAR(36) NULL`. Solo inserción desde el sistema y lectura administrativa. Índice `(occurred_at, id)` para el cursor. |
+| `audit_event` | Fecha, acción, resultado (`exitoso`, `rechazado`, `fallido`), `account_id NULL`, tipo e ID del recurso cuando se conozcan, cantidad de registros, nombres de los campos modificados y `request_id CHAR(36) NULL`. Se inserta en la transacción del cambio. Solo inserción desde el sistema y lectura administrativa. Índice `(occurred_at, id)` para el cursor. |
 | `availability_guard` | Fila fija por hotel de este MVP, creada en migración y bloqueada por su clave primaria. Si falta, la escritura falla; nunca se omite el bloqueo ni se crea la fila durante una reserva. |
 
 ### Disponibilidad y compromisos
@@ -105,7 +105,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | `POST /impuestos-y-cargos`; `GET /impuestos-y-cargos`; `GET /impuestos-y-cargos/{id}`; `PATCH /impuestos-y-cargos/{id}` | Administrador | `201` con `Location`; `200` lista, detalle o actualización; `409` por nombre repetido; `422` por configuración inválida. |
 | `GET /reservas/{id}/importes` | Ambos | `200` lista paginada con cada versión del importe y su desglose. |
 | `POST /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos/{movimientoId}` | Ambos; solo Administrador registra reembolsos | `201` con `Location`; `200` lista o detalle; `422` para importes inválidos. `409` si supera lo pendiente o lo reembolsable (PA-008). La lista incluye el saldo. |
-| `GET /auditoria/eventos` | Administrador | `200` lista paginada; solo lectura, sin contraseñas, tokens ni datos personales innecesarios. |
+| `GET /auditoria/eventos` | Administrador | `200` lista paginada, del más reciente al más antiguo, con filtros por fecha, acción, resultado, cuenta y recurso; solo lectura, sin contraseñas, tokens ni datos personales innecesarios. |
 
 **Componentes de OpenAPI que se deben implementar:**
 

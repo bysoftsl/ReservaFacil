@@ -4,6 +4,7 @@ import type { ServerResponse } from 'node:http';
 import type { MovementData, PaymentMethod } from '../../../application/ports/out/reservations.port';
 import { MovementsService } from '../../../application/use-cases/movements.service';
 import type { MovementType } from '../../../domain/payments/balance';
+import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto, IsResourceId } from '../id.dto';
@@ -51,6 +52,11 @@ export class MovementsController {
 
   /** The service only lets administrators register refunds (RF-053). */
   @Post()
+  @Audited({
+    action: (body) =>
+      (body as { type?: unknown } | undefined)?.type === 'reembolso' ? 'registrar_reembolso' : 'registrar_pago',
+    resource: 'reserva',
+  })
   async create(
     @Param() { id }: IdParamsDto,
     @CurrentStaff() staff: AuthenticatedStaff,

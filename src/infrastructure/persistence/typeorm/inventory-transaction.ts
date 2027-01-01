@@ -1,5 +1,6 @@
 import { QueryFailedError } from 'typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
+import { withAudit } from './audit-change';
 import { AvailabilityGuard } from './entities/availability-guard.entity';
 
 const MAX_ATTEMPTS = 3;
@@ -20,7 +21,7 @@ export async function inventoryTransaction<T>(
           lock: { mode: 'pessimistic_write' },
         });
         if (!guard) throw new Error('The inventory guard row (id=1) is missing.');
-        return operation(manager);
+        return withAudit(manager, () => operation(manager));
       });
     } catch (error: unknown) {
       const deadlock = error instanceof QueryFailedError && error.driverError.code === 'ER_LOCK_DEADLOCK';

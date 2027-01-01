@@ -4,6 +4,7 @@ import { APP_FILTER, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { hash } from 'bcrypt';
 import { ACCESS_TOKEN_ISSUER_PORT } from '../../application/ports/out/access-token-issuer.port';
+import { AUDIT_PORT } from '../../application/ports/out/audit.port';
 import { PASSWORD_HASHER_PORT } from '../../application/ports/out/password-hasher.port';
 import { STAFF_CREDENTIALS_PORT } from '../../application/ports/out/staff-credentials.port';
 import type { StaffCredentials, StaffCredentialsPort } from '../../application/ports/out/staff-credentials.port';
@@ -36,6 +37,7 @@ const inMemoryStaffCredentials: StaffCredentialsPort = {
     { provide: STAFF_CREDENTIALS_PORT, useValue: inMemoryStaffCredentials },
     { provide: PASSWORD_HASHER_PORT, useClass: BcryptPasswordHasher },
     { provide: ACCESS_TOKEN_ISSUER_PORT, useClass: JwtAccessTokenIssuer },
+    { provide: AUDIT_PORT, useValue: { record: async () => undefined } },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_INTERCEPTOR, useClass: RequestIdInterceptor },
   ],

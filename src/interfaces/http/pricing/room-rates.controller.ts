@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
+import type { RoomRateData } from '../../../application/ports/out/room-rates.port';
 import { RoomRatesService } from '../../../application/use-cases/room-rates.service';
+import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
 import {
@@ -12,6 +14,20 @@ import {
   toRateResponse,
   UpdateRoomRateDto,
 } from './room-rate.dto';
+
+const AuditedRates = () =>
+  Audited<RoomRateData[]>({
+    action: 'crear_tarifa',
+    resource: 'tarifa',
+    describe: (created) => [
+      {
+        action: 'crear_tarifa',
+        resourceType: 'tarifa',
+        resourceId: created.length === 1 ? created[0].id : null,
+        recordCount: created.length,
+      },
+    ],
+  });
 
 @Controller('tarifas')
 @Roles('administrador')
@@ -33,6 +49,7 @@ export class RoomRatesController {
   }
 
   @Post()
+  @AuditedRates()
   async create(@Body() body: CreateRoomRateDto, @Res({ passthrough: true }) response: ServerResponse) {
     const rate = await this.rates.create(body);
     response.setHeader('Location', `/api/v1/tarifas/${rate.id}`);
@@ -40,6 +57,7 @@ export class RoomRatesController {
   }
 
   @Post('rango')
+  @AuditedRates()
   async createRange(@Body() body: CreateRoomRateRangeDto, @Res({ passthrough: true }) response: ServerResponse) {
     const rates = await this.rates.createRange(body);
     const { roomTypeId, startsOn, endsOn } = body;
@@ -48,6 +66,7 @@ export class RoomRatesController {
   }
 
   @Patch(':id')
+  @Audited({ action: 'modificar_tarifa', resource: 'tarifa', fields: true })
   async update(@Param() { id }: IdParamsDto, @Body() { amountUsd }: UpdateRoomRateDto) {
     return toRateResponse(await this.rates.updateAmount(id, amountUsd));
   }

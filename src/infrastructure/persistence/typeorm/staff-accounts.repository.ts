@@ -8,6 +8,7 @@ import type {
   StaffAccountsTransaction,
 } from '../../../application/ports/out/staff-accounts.port';
 import type { StaffRole } from '../../../domain/stay-state-machine';
+import { withAudit } from './audit-change';
 import { StaffUser } from './entities/staff-user.entity';
 import { rejectDuplicates } from './reject-duplicates';
 
@@ -20,17 +21,22 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
   }
 
   async create(data: { username: string; passwordHash: string; role: StaffRole }): Promise<StaffAccount> {
-    const { id, username, role, active } = await rejectDuplicates(
-      this.staffUsers.save(this.staffUsers.create({ ...data, active: true })),
-      DUPLICATE_USERNAME,
+    return this.staffUsers.manager.transaction((manager) =>
+      withAudit(manager, async () => {
+        const staffUsers = manager.getRepository(StaffUser);
+        const { id, username, role, active } = await rejectDuplicates(
+          staffUsers.save(staffUsers.create({ ...data, active: true })),
+          DUPLICATE_USERNAME,
+        );
+        return { id, username, role, active };
+      }),
     );
-    return { id, username, role, active };
   }
 
   transaction<T>(operation: (accounts: StaffAccountsTransaction) => Promise<T>): Promise<T> {
     return this.staffUsers.manager.transaction('REPEATABLE READ', (manager) => {
       const staffUsers = manager.getRepository(StaffUser);
-      return operation({
+      const accounts: StaffAccountsTransaction = {
         async lockActiveAdministrators() {
           const rows = await staffUsers.find({
             select: { id: true },
@@ -46,7 +52,8 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
             await rejectDuplicates(staffUsers.update(id, defined), DUPLICATE_USERNAME);
           return findAccount(staffUsers, id);
         },
-      });
+      };
+      return withAudit(manager, () => operation(accounts));
     });
   }
 }

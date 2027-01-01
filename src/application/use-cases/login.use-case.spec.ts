@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { AccessTokenIssuerPort } from '../ports/out/access-token-issuer.port';
 import type { PasswordHasherPort } from '../ports/out/password-hasher.port';
+import type { AuditPort } from '../ports/out/audit.port';
 import type { StaffCredentials, StaffCredentialsPort } from '../ports/out/staff-credentials.port';
 import { LoginUseCase } from './login.use-case';
 
@@ -13,7 +14,10 @@ function createLogin(staff: StaffCredentials | null, passwordMatches: boolean) {
     .fn<AccessTokenIssuerPort['issue']>()
     .mockResolvedValue({ accessToken: 'signed.jwt', expiresInSeconds: 3600 });
 
-  return { useCase: new LoginUseCase({ findByUsername }, { verify }, { issue }), findByUsername, verify, issue };
+  const record = jest.fn<AuditPort['record']>().mockResolvedValue(undefined);
+  const useCase = new LoginUseCase({ findByUsername }, { verify }, { issue }, { record });
+
+  return { useCase, findByUsername, verify, issue, record };
 }
 
 describe('LoginUseCase', () => {
@@ -44,5 +48,39 @@ describe('LoginUseCase', () => {
     expect(verify).toHaveBeenCalledTimes(1);
     expect(verify).toHaveBeenCalledWith('admin123', staff?.passwordHash);
     expect(issue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a correct password', admin, true, 'exitoso', '7'],
+    ['a wrong password', admin, false, 'fallido', '7'],
+    ['an inactive account', { ...admin, active: false }, true, 'fallido', '7'],
+    ['an unknown account', null, false, 'fallido', null],
+  ])(
+    'records the access with %s, without the username or the password (CA-060)',
+    async (_n, staff, ok, outcome, id) => {
+      const { useCase, record } = createLogin(staff, ok);
+      await useCase.execute({ username: 'typed-name', password: 'typed-secret' });
+      expect(record.mock.calls).toEqual([
+        [
+          [
+            {
+              action: 'iniciar_sesion',
+              outcome,
+              accountId: id,
+              resourceType: 'usuario',
+              resourceId: id,
+              recordCount: null,
+              fields: [],
+            },
+          ],
+        ],
+      ]);
+    },
+  );
+
+  it('does not grant an access that cannot be recorded', async () => {
+    const { useCase, record } = createLogin(admin, true);
+    record.mockRejectedValue(new Error('no database'));
+    await expect(useCase.execute({ username: 'admin', password: 'admin123' })).rejects.toThrow('no database');
   });
 });

@@ -180,6 +180,21 @@ Ejecuta antes `npm run migration:run`. La API solo anota dinero que ya se cobró
 - Los movimientos no se editan ni se borran. Un error se corrige con un reembolso que lo explique.
 - Un anticipo queda en la reserva donde se registró: si esta se cancela y pasa a la lista de espera, no se traslada a la reserva nueva.
 
+## Auditoría — Tarea 15
+
+**Ejecuta `npm run migration:run` antes de arrancar esta versión.** Sin la tabla `audit_event` no se puede iniciar sesión ni guardar cambios.
+
+`GET /api/v1/auditoria/eventos`, solo Administración y solo lectura, devuelve los eventos del más reciente al más antiguo. Filtros opcionales: `from` y `to` (fechas del hotel, intervalo `[from, to)`), `action`, `outcome`, `accountId`, `resourceType` y `resourceId`. Las acciones y los recursos admitidos están en [audit.port.ts](../src/application/ports/out/audit.port.ts).
+
+- Se registran los accesos, todas las operaciones que modifican datos y las consultas de datos de huéspedes. Un listado genera un solo evento, con `recordCount`. Consultar la auditoría no genera eventos.
+- `outcome` es `exitoso`, `rechazado` (sin permiso, recurso inexistente, conflicto o regla incumplida) o `fallido` (inicio de sesión con credenciales no válidas). Las solicitudes mal formadas (`400`) o sin sesión (`401`) no se registran.
+- El evento se guarda en la misma transacción que el cambio: si falla, el cambio tampoco se guarda.
+- En las modificaciones, `fields` contiene los nombres de los campos enviados, nunca sus valores. Un acceso con un usuario inexistente se registra sin el nombre escrito.
+- `requestId` coincide con la cabecera `X-Request-Id` de la respuesta.
+- Los eventos no se borran automáticamente; el plazo depende de PA-011.
+
+Toda operación nueva que modifique datos debe declarar su evento con [`@Audited`](../src/infrastructure/audit/audited.decorator.ts) y escribir dentro de una transacción con [`withAudit`](../src/infrastructure/persistence/typeorm/audit-change.ts). Una prueba falla si falta la declaración.
+
 ## Stack objetivo
 
 - Node.js + NestJS
