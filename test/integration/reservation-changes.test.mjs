@@ -191,12 +191,48 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
     await clean();
   });
 
+  const authorised = { cancelarSinDisponibilidad: true };
+
+  await t.test('CA-102: an administrator has to authorise that a change cancels the reservation', async () => {
+    const { reservation, change } = await pendingExtension();
+    const approve = (body) => request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin, body);
+    for (const rest of [undefined, {}, { cancelarSinDisponibilidad: false }]) {
+      for (const response of [
+        await approve(rest),
+        await modify(reservation.id, { departure: '2090-05-13', ...rest }, admin),
+      ]) {
+        assert.equal(response.status, 409);
+        assert.equal(response.body.type, 'https://api.reservafacil.example/problemas/cancelacion-sin-autorizar');
+      }
+    }
+    for (const value of [null, 'true', 1]) {
+      assert.equal((await approve({ cancelarSinDisponibilidad: value })).status, 400);
+    }
+    assert.equal((await modify(reservation.id, authorised, admin)).status, 400);
+    assert.deepEqual(await read(reservation.id), reservation);
+    assert.equal((await changes.findOneByOrFail({ id: change.id })).status, 'pendiente');
+    assert.equal(await waitlist.count(), 0);
+    await clean();
+  });
+
+  await t.test('CA-103: the authorisation changes nothing with a room, nor for reception', async () => {
+    const { reservation, blocker } = await pendingExtension();
+    await request('POST', `/reservas/${blocker.id}/cancelar`, admin);
+    const updated = await modify(reservation.id, { departure: '2090-05-13', ...authorised }, admin);
+    assert.equal(updated.body.resultado, 'reserva_actualizada');
+    await reserve({ roomId: room.id }, '2090-05-13', '2090-05-14');
+    const asked = await modify(reservation.id, { departure: '2090-05-14', ...authorised });
+    assert.equal(asked.status, 201);
+    assert.equal((await read(reservation.id)).status, 'confirmada');
+    await clean();
+  });
+
   await t.test('CA-034, CA-035: without availability the reservation is cancelled and the option waits', async () => {
     for (const viaApproval of [true, false]) {
       const { reservation, change } = await pendingExtension();
       const response = viaApproval
-        ? await request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin)
-        : await modify(reservation.id, { departure: '2090-05-13' }, admin);
+        ? await request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin, authorised)
+        : await modify(reservation.id, { departure: '2090-05-13', ...authorised }, admin);
       assert.equal(response.status, 200);
       const { resultado, reserva, solicitudEnEspera } = response.body;
       assert.equal(resultado, 'reserva_cancelada_y_en_espera');
@@ -215,8 +251,10 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
     const { reservation, change } = await pendingExtension();
     await source.query(`ALTER TABLE waitlist_request ADD CONSTRAINT chk_test CHECK (guest_count <> 2)`);
     try {
-      assert.equal((await request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin)).status, 500);
-      assert.equal((await modify(reservation.id, { departure: '2090-05-13' }, admin)).status, 500);
+      const approval = await request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin, authorised);
+      assert.equal(approval.status, 500);
+      const direct = await modify(reservation.id, { departure: '2090-05-13', ...authorised }, admin);
+      assert.equal(direct.status, 500);
     } finally {
       await source.query('ALTER TABLE waitlist_request DROP CONSTRAINT chk_test');
     }
@@ -280,7 +318,7 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
 
   await t.test('two simultaneous approvals resolve the request once', async () => {
     const { change } = await pendingExtension();
-    const approve = () => request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin);
+    const approve = () => request('POST', `/solicitudes-de-cambio/${change.id}/aprobar`, admin, authorised);
     const responses = await Promise.all([approve(), approve()]);
     assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 409]);
     assert.equal(await waitlist.count(), 1);

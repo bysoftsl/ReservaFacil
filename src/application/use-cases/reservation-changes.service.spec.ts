@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import type { HttpException } from '@nestjs/common';
 import { planStayTransition, ReservationState } from '../../domain/stay-state-machine';
 import type { ReservationData } from '../ports/out/reservations.port';
+import { CancellationRequiredException } from '../cancellation-required.exception';
 import { FakeReservations } from '../testing/fake-reservations';
 import { ChangeStayStateUseCase } from './change-stay-state.use-case';
 import { ReservationChangesService } from './reservation-changes.service';
@@ -163,7 +164,7 @@ describe('ReservationChangesService', () => {
 
     it('cancels and moves to the waiting list when an administrator does it (CA-035)', async () => {
       await requestExtension();
-      const outcome = await service.modify(admin, '1', { departure: '2027-05-14' });
+      const outcome = await service.modify(admin, '1', { departure: '2027-05-14' }, true);
       expect(outcome).toMatchObject({
         kind: 'waitlisted',
         reservation: { id: '1', status: 'cancelada', departure: '2027-05-12' },
@@ -172,12 +173,35 @@ describe('ReservationChangesService', () => {
       expect(store.changeRequests[0].status).toBe('anulada');
     });
 
+    it('does not cancel unless the administrator authorises it (CA-102)', async () => {
+      const id = await requestExtension();
+      for (const authorised of [undefined, false]) {
+        const change = service.modify(admin, '1', { departure: '2027-05-13' }, authorised);
+        await expect(change).rejects.toBeInstanceOf(CancellationRequiredException);
+        await expect(service.approve(admin, id, authorised)).rejects.toBeInstanceOf(CancellationRequiredException);
+      }
+      await expectRejection(service.modify(admin, '1', { departure: '2027-05-13' }), 409);
+      await expectRejection(service.approve(admin, id), 409);
+    });
+
+    it('ignores the authorisation when there is a room, and when reception sends it (CA-103)', async () => {
+      await expect(service.modify(admin, '1', { departure: '2027-05-13' }, true)).resolves.toMatchObject({
+        kind: 'updated',
+        reservation: { status: 'confirmada' },
+      });
+      store.reservations = [reservation, next];
+      await expect(service.modify(reception, '1', { departure: '2027-05-13' }, true)).resolves.toMatchObject({
+        kind: 'pending',
+      });
+      expect(store.reservations[0]).toEqual(reservation);
+    });
+
     it('restores everything if the waiting request cannot be saved (CA-065)', async () => {
       store.reservations = [reservation, next];
       store.createWaitlistRequest = async () => {
         throw new Error('disk full');
       };
-      await expect(service.modify(admin, '1', { departure: '2027-05-13' })).rejects.toThrow('disk full');
+      await expect(service.modify(admin, '1', { departure: '2027-05-13' }, true)).rejects.toThrow('disk full');
       expect(store.reservations).toEqual([reservation, next]);
     });
   });
@@ -195,7 +219,7 @@ describe('ReservationChangesService', () => {
 
     it('cancels and moves to the waiting list if there is still no room (CA-034)', async () => {
       const id = await requestExtension();
-      await expect(service.approve(admin, id)).resolves.toMatchObject({
+      await expect(service.approve(admin, id, true)).resolves.toMatchObject({
         kind: 'waitlisted',
         reservation: { status: 'cancelada' },
         request: { departure: '2027-05-13', originalReservationId: '1' },

@@ -112,7 +112,9 @@ El `PATCH` indica en `resultado` qué ocurrió:
 
 - `reserva_actualizada` (`200`): había disponibilidad. El importe se recalcula si cambian las fechas o el tipo.
 - `cambio_pendiente` (`201`): no la había y lo pidió recepción. La reserva sigue igual hasta que Administración decida.
-- `reserva_cancelada_y_en_espera` (`200`): no la había y lo pidió Administración. **Cancela la reserva original** y pone la opción nueva en lista de espera; aprobar un cambio que sigue sin disponibilidad hace lo mismo.
+- `reserva_cancelada_y_en_espera` (`200`): no la había y Administración envió `"cancelarSinDisponibilidad": true`. **Cancela la reserva original** y pone la opción nueva en lista de espera.
+
+Sin esa autorización, Administración recibe un `409` de tipo `cancelacion-sin-autorizar` y no cambia nada. Lo mismo ocurre al aprobar un cambio que sigue sin disponibilidad.
 
 Con el huésped alojado solo se puede cambiar `departure`, y sin disponibilidad responde `409`.
 
