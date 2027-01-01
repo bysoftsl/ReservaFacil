@@ -5,9 +5,11 @@ import { NestFactory } from '@nestjs/core';
 import { hash } from 'bcrypt';
 import mysql from 'mysql2/promise';
 import { DataSource } from 'typeorm';
+import { RoomRatesService } from '../../dist/application/use-cases/room-rates.service.js';
 import { StaffAccountsService } from '../../dist/application/use-cases/staff-accounts.service.js';
 import { RoomState } from '../../dist/domain/stay-state-machine.js';
 import { RoomBlock } from '../../dist/infrastructure/persistence/typeorm/entities/room-block.entity.js';
+import { RoomRate } from '../../dist/infrastructure/persistence/typeorm/entities/room-rate.entity.js';
 import { RoomType } from '../../dist/infrastructure/persistence/typeorm/entities/room-type.entity.js';
 import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/room.entity.js';
 import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
@@ -16,9 +18,9 @@ import { configureHttpApp } from '../../dist/interfaces/http/configure-http-app.
 
 const PASSWORD = 'acceptance-password';
 
-// Acceptance criteria (docs/spec.md, section 8) of tasks 1 to 6, over HTTP and with the configuration used in
+// Acceptance criteria (docs/spec.md, section 8) of tasks 1 to 7, over HTTP and with the configuration used in
 // production: INVENTORY_TEST_WRITES=false. Uses the .env connection, but only its own temporary database.
-test('acceptance criteria available up to task 6', { timeout: 60000 }, async (t) => {
+test('acceptance criteria available up to task 7', { timeout: 60000 }, async (t) => {
   const database = `reservafacil_acceptance_${randomUUID().replaceAll('-', '')}`;
   const options = ormconfig.default.options;
   const connection = await mysql.createConnection({
@@ -126,6 +128,11 @@ test('acceptance criteria available up to task 6', { timeout: 60000 }, async (t)
       ['POST', '/usuarios'],
       ['PATCH', '/usuarios/1'],
       ['POST', '/usuarios/1/desactivar'],
+      ['GET', '/tarifas'],
+      ['GET', '/tarifas/1'],
+      ['POST', '/tarifas'],
+      ['POST', '/tarifas/rango'],
+      ['PATCH', '/tarifas/1'],
     ]) {
       const response = await request(method, path);
       assert.equal(response.status, 401, `${method} ${path}`);
@@ -342,6 +349,116 @@ test('acceptance criteria available up to task 6', { timeout: 60000 }, async (t)
     } while (cursor !== null);
     assert.equal(numbers.length, 20);
     assert.equal(new Set(numbers).size, 20);
+  });
+
+  const rates = source.getRepository(RoomRate);
+  await t.test('CA-044, CA-045, CA-049: the administrator defines and modifies a rate in USD', async () => {
+    const input = { roomTypeId: type.id, night: '2090-05-10', amountUsd: '95.5' };
+    const response = await request('POST', '/tarifas', admin, input);
+    assert.equal(response.status, 201);
+    const { id } = response.body;
+    assert.equal(response.headers.get('location'), `/api/v1/tarifas/${id}`);
+    assert.deepEqual(response.body, { id, ...input, amountUsd: '95.50', currency: 'USD' });
+    assert.equal((await request('PATCH', `/tarifas/${id}`, admin, { amountUsd: '100' })).status, 200);
+    assert.deepEqual((await request('GET', `/tarifas/${id}`, reception)).body, {
+      ...response.body,
+      amountUsd: '100.00',
+    });
+  });
+
+  await t.test('rates reject invalid data and operations without writing', async () => {
+    const valid = { roomTypeId: type.id, night: '2090-06-01', amountUsd: '100' };
+    for (const [change, status] of [
+      [{ amountUsd: 100 }, 400],
+      [{ amountUsd: '-1' }, 400],
+      [{ amountUsd: '1.005' }, 400],
+      [{ amountUsd: '100000000000' }, 400],
+      [{ night: '2090-02-30' }, 400],
+      [{ amountUsd: '0.00' }, 422],
+      [{ night: '2020-01-01' }, 422],
+      [{ roomTypeId: '999999' }, 404],
+      [{ night: '2090-05-10' }, 409],
+    ]) {
+      const response = await request('POST', '/tarifas', admin, { ...valid, ...change });
+      assert.equal(response.status, status, JSON.stringify(change));
+    }
+    const suite = await types.findOneByOrFail({ name: 'Suite' });
+    await types.update(suite.id, { active: false });
+    assert.equal((await request('POST', '/tarifas', admin, { ...valid, roomTypeId: suite.id })).status, 409);
+    await types.update(suite.id, { active: true });
+    assert.equal(await rates.count(), 1);
+    await assert.rejects(rates.insert({ roomTypeId: type.id, night: '2090-05-10', amountUsd: '1' }), {
+      code: 'ER_DUP_ENTRY',
+    });
+    await assert.rejects(rates.insert({ roomTypeId: type.id, night: '2090-06-01', amountUsd: '0' }));
+  });
+
+  await t.test('CA-003: reception reads rates but cannot write them', async () => {
+    const [{ id }] = await rates.find();
+    const range = { roomTypeId: type.id, startsOn: '2090-07-01', endsOn: '2090-07-03', amountUsd: '1' };
+    for (const [method, path, body] of [
+      ['POST', '/tarifas', { roomTypeId: type.id, night: '2090-07-01', amountUsd: '1' }],
+      ['POST', '/tarifas/rango', range],
+      ['PATCH', `/tarifas/${id}`, { amountUsd: '1' }],
+    ]) {
+      assert.equal((await request(method, path, reception, body)).status, 403);
+    }
+    assert.equal(await rates.count(), 1);
+    assert.equal((await rates.findOneByOrFail({ id })).amountUsd, '100.00');
+  });
+
+  await t.test('a range is created whole or not at all, also when two overlap at the same time', async () => {
+    const range = (startsOn, endsOn) =>
+      request('POST', '/tarifas/rango', admin, { roomTypeId: type.id, startsOn, endsOn, amountUsd: '120' });
+    const conflict = await range('2090-05-08', '2090-05-12');
+    assert.equal(conflict.status, 409);
+    assert.match(conflict.body.detail, /2090-05-10/);
+    assert.equal(await rates.count(), 1);
+    assert.equal((await range('2090-05-11', '2090-05-11')).status, 422);
+    const responses = await Promise.all([range('2090-05-11', '2090-05-14'), range('2090-05-13', '2090-05-16')]);
+    assert.deepEqual(responses.map(({ status }) => status).sort(), [201, 409]);
+    assert.equal(await rates.count(), 4);
+    const { headers, body } = responses.find(({ status }) => status === 201);
+    const listed = await request('GET', headers.get('location').replace('/api/v1', ''), reception);
+    assert.deepEqual(listed.body, { items: body.items, nextCursor: null });
+    await rates.delete(body.items.map(({ id }) => id));
+  });
+
+  await t.test('lists rates by type and dates, with cursors bound to the filters', async () => {
+    const created = await request('POST', '/tarifas/rango', admin, {
+      roomTypeId: type.id,
+      startsOn: '2090-05-11',
+      endsOn: '2090-05-14',
+      amountUsd: '120',
+    });
+    assert.equal(created.status, 201);
+    const path = `/tarifas?roomTypeId=${type.id}&from=2090-05-10&to=2090-05-13&limit=2`;
+    const first = (await request('GET', path, reception)).body;
+    assert.deepEqual(
+      first.items.map(({ night }) => night),
+      ['2090-05-10', '2090-05-11'],
+    );
+    const second = (await request('GET', `${path}&cursor=${first.nextCursor}`, reception)).body;
+    assert.deepEqual(
+      second.items.map(({ night }) => night),
+      ['2090-05-12'],
+    );
+    assert.equal(second.nextCursor, null);
+    for (const query of ['', `?roomTypeId=${type.id}&cursor=${first.nextCursor}`, `?roomTypeId=${type.id}&cursor=x`]) {
+      assert.equal((await request('GET', `/tarifas${query}`, reception)).status, 400);
+    }
+  });
+
+  await t.test('CA-046, CA-090: the base amount uses the stored rates and names the nights without one', async () => {
+    const service = app.get(RoomRatesService);
+    assert.deepEqual(await service.calculateBase(type.id, '2090-05-10', '2090-05-12'), {
+      ok: true,
+      baseAmountUsd: '220.00',
+    });
+    assert.deepEqual(await service.calculateBase(type.id, '2090-05-13', '2090-05-15'), {
+      ok: false,
+      problems: [{ night: '2090-05-14', reason: 'tarifa_ausente' }],
+    });
   });
 
   await t.test('RF-065: operations that could affect reservations stay closed by default', async () => {

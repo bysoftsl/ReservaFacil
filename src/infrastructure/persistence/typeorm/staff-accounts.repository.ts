@@ -1,6 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError } from 'typeorm';
 import type { Repository } from 'typeorm';
 import type {
   StaffAccount,
@@ -10,6 +9,7 @@ import type {
 } from '../../../application/ports/out/staff-accounts.port';
 import type { StaffRole } from '../../../domain/stay-state-machine';
 import { StaffUser } from './entities/staff-user.entity';
+import { rejectDuplicates } from './reject-duplicates';
 
 @Injectable()
 export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
@@ -22,6 +22,7 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
   async create(data: { username: string; passwordHash: string; role: StaffRole }): Promise<StaffAccount> {
     const { id, username, role, active } = await rejectDuplicates(
       this.staffUsers.save(this.staffUsers.create({ ...data, active: true })),
+      DUPLICATE_USERNAME,
     );
     return { id, username, role, active };
   }
@@ -41,7 +42,8 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
         },
         async update(id, changes: StaffAccountChanges) {
           const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
-          if (Object.keys(defined).length > 0) await rejectDuplicates(staffUsers.update(id, defined));
+          if (Object.keys(defined).length > 0)
+            await rejectDuplicates(staffUsers.update(id, defined), DUPLICATE_USERNAME);
           return findAccount(staffUsers, id);
         },
       });
@@ -53,13 +55,4 @@ function findAccount(staffUsers: Repository<StaffUser>, id: string): Promise<Sta
   return staffUsers.findOne({ select: { id: true, username: true, role: true, active: true }, where: { id } });
 }
 
-async function rejectDuplicates<T>(write: Promise<T>): Promise<T> {
-  try {
-    return await write;
-  } catch (error: unknown) {
-    if (error instanceof QueryFailedError && error.driverError.code === 'ER_DUP_ENTRY') {
-      throw new ConflictException('Ya existe una cuenta con ese nombre de usuario.');
-    }
-    throw error;
-  }
-}
+const DUPLICATE_USERNAME = 'Ya existe una cuenta con ese nombre de usuario.';

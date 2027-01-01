@@ -54,6 +54,20 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 - **Solo para pruebas aisladas:** `NODE_ENV=test` junto con `INVENTORY_TEST_WRITES=true` habilita las operaciones pendientes para probar su persistencia. La aplicación rechaza esta opción fuera de `test`. No habilita RF-065 ni debe usarse con reservas reales; la simulación de compromisos se implementará en la Tarea 8.
 - Las escrituras adquieren primero `availability_guard.id=1` en una transacción `REPEATABLE READ`; el estado se lee bloqueado y se guarda en la misma transacción. Si falta la fila de control, la operación falla sin escribir.
 
+## Tarifas — Tarea 7
+
+| Operación en `/api/v1/tarifas` | Rol |
+| --- | --- |
+| `POST /` con `{"roomTypeId":"1","night":"2027-05-10","amountUsd":"100.00"}` | Administración |
+| `POST /rango` con `{"roomTypeId":"1","startsOn":"2027-05-10","endsOn":"2027-05-15","amountUsd":"100.00"}` | Administración |
+| `PATCH /:id` con `{"amountUsd":"120.00"}` | Administración |
+| `GET /?roomTypeId=1&from=2027-05-10&to=2027-05-15` y `GET /:id` | Ambos |
+
+- Los importes son texto decimal en USD. `endsOn` y `to` se excluyen: el rango del ejemplo crea las noches del 10 al 14.
+- Un rango admite hasta 366 noches y se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa.
+- Un importe cero o una noche pasada (fecha de `America/Guayaquil`) devuelve `422`; un tipo desactivado, `409`.
+- [RoomRatesService](../src/application/use-cases/room-rates.service.ts) calcula el importe base de una estancia e informa las noches sin tarifa o con tarifas solapadas. Aún no tiene endpoint: lo usarán las reservas.
+
 ## Stack objetivo
 
 - Node.js + NestJS
