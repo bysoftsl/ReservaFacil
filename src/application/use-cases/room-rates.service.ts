@@ -74,7 +74,7 @@ export class RoomRatesService {
   }
 
   private assertNotPast(night: string): void {
-    if (night < this.calendar.today()) {
+    if (night < this.calendar.now().date) {
       throw new UnprocessableEntityException('No se pueden crear ni modificar tarifas de noches pasadas.');
     }
   }

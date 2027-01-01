@@ -1,6 +1,7 @@
 import type { NightlyRate } from '../../../domain/pricing/base-amount';
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
-import type { ReservationState } from '../../../domain/stay-state-machine';
+import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
+import type { ReservationState, RoomState } from '../../../domain/stay-state-machine';
 import type { InventoryPageRequest, RoomData, RoomTypeData } from './inventory.port';
 
 export const RESERVATIONS_PORT = Symbol('RESERVATIONS_PORT');
@@ -32,6 +33,9 @@ export interface ReservationData extends RequestedStay {
   /** Amount calculated when the reservation was confirmed; later rate changes do not alter it. */
   baseAmountUsd: string;
   cancellationReason: string | null;
+  /** ISO 8601 instants in UTC. */
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
 }
 
 export type WaitlistState = 'en_espera' | 'confirmada';
@@ -69,15 +73,14 @@ export interface ReservationsTransaction {
   findRoom(id: string): Promise<RoomData | null>;
   findRoomType(id: string): Promise<RoomTypeData | null>;
   /** Leaves out the nights of `exceptReservationId`, when the reservation being changed must not compete with itself. */
-  allocationOf(roomTypeId: string, today: string, exceptReservationId?: string): Promise<TypeAllocation>;
+  allocationOf(roomTypeId: string, now: HotelMoment, exceptReservationId?: string): Promise<TypeAllocation>;
   ratesOf(roomTypeId: string, from: string, to: string): Promise<NightlyRate[]>;
   createReservation(data: Omit<ReservationData, 'id'>): Promise<ReservationData>;
   createWaitlistRequest(data: Omit<WaitlistRequestData, 'id'>): Promise<WaitlistRequestData>;
   findReservation(id: string): Promise<ReservationData | null>;
-  updateReservation(
-    id: string,
-    changes: Partial<StayOption & Pick<ReservationData, 'status' | 'baseAmountUsd' | 'cancellationReason'>>,
-  ): Promise<ReservationData>;
+  updateReservation(id: string, changes: Partial<Omit<ReservationData, 'id' | 'guest'>>): Promise<ReservationData>;
+  updateGuest(reservationId: string, changes: Partial<GuestData>): Promise<ReservationData>;
+  updateRoomState(id: string, state: RoomState): Promise<RoomData>;
   findChangeRequest(id: string): Promise<ChangeRequestData | null>;
   findPendingChangeRequest(reservationId: string): Promise<ChangeRequestData | null>;
   createChangeRequest(data: Omit<ChangeRequestData, 'id'>): Promise<ChangeRequestData>;

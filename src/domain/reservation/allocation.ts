@@ -65,6 +65,21 @@ export function canAllocate({ rooms, blocks, stays }: TypeAllocation): boolean {
   );
 }
 
+/**
+ * Holds tonight the rooms whose guests have not left on time, so that they are not offered. A room already promised to
+ * someone else for tonight is not held: that commitment stands, and no other operation must fail because of it.
+ */
+export function holdOverdueRooms(
+  allocation: TypeAllocation,
+  overdueRoomIds: readonly string[],
+  today: string,
+): TypeAllocation {
+  return overdueRoomIds.reduce((held, roomId) => {
+    const next = { ...held, blocks: [...held.blocks, { roomId, startsOn: today, endsOn: nextDate(today) }] };
+    return canAllocate(next) ? next : held;
+  }, allocation);
+}
+
 /** Rooms that can take one more stay without leaving any commitment without a room. */
 export function findAvailableRooms(allocation: TypeAllocation, stay: Omit<CommittedStay, 'roomId'>): string[] {
   return allocation.rooms
@@ -178,4 +193,8 @@ function hasRoomsEachNight(
     }
     return true;
   });
+}
+
+function nextDate(date: string): string {
+  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 }

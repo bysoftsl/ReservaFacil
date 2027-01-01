@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
+import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
 import type {
   InventoryPageRequest,
   InventoryPort,
@@ -66,8 +67,8 @@ class InventoryStore implements InventoryTransaction {
     return (await query.getMany()).map(toRoom);
   }
 
-  allocationOf(roomTypeId: string, today: string): Promise<TypeAllocation> {
-    return loadAllocation(this.manager, roomTypeId, today, this.locking);
+  allocationOf(roomTypeId: string, now: HotelMoment): Promise<TypeAllocation> {
+    return loadAllocation(this.manager, roomTypeId, now, this.locking);
   }
 
   async saveRoomType(data: InventoryWrite<RoomTypeData>): Promise<RoomTypeData> {

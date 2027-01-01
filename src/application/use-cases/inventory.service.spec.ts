@@ -84,7 +84,7 @@ describe('InventoryService', () => {
     store.rooms.set(room.id, room);
     store.blocks.set(block.id, block);
     const transitions = new ChangeStayStateUseCase({ validateTransition: planStayTransition });
-    service = new InventoryService(store, { today: () => '2027-01-05' }, transitions);
+    service = new InventoryService(store, { now: () => ({ date: '2027-01-05', time: '10:00' }) }, transitions);
   });
 
   async function expectRejection(operation: Promise<unknown>, status: number, message?: RegExp): Promise<void> {
@@ -232,6 +232,14 @@ describe('InventoryService', () => {
       await service.updateRoom('10', { description: 'Renovada' });
       expect(store.writes).toBe(2);
     });
+  });
+
+  it('neither deactivates an occupied room nor changes its type, even without commitments', async () => {
+    store.rooms.set('10', { ...room, operationalState: RoomState.Occupied });
+    store.types.set('2', { ...type, id: '2', name: 'Suite' });
+    await expectRejection(service.updateRoom('10', { active: false }), 409, /ocupada/);
+    await expectRejection(service.updateRoom('10', { roomTypeId: '2' }), 409, /ocupada/);
+    await expect(service.updateRoom('10', { location: 'Planta 2' })).resolves.toMatchObject({ location: 'Planta 2' });
   });
 
   describe('blocks', () => {

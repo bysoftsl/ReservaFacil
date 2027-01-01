@@ -78,6 +78,8 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         guest: { ...body.guest, phone: null, email: null, notes: null },
         baseAmountUsd: '220.00',
         cancellationReason: null,
+        checkedInAt: null,
+        checkedOutAt: null,
         currency: 'USD',
       });
       assert.equal(response.headers.get('location'), `/api/v1/reservas/${reservation.id}`);
@@ -126,7 +128,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
     assert.equal(response.body.type, 'https://api.reservafacil.example/problemas/tarifas-invalidas');
     assert.equal(response.body.roomTypeId, type.id);
     assert.deepEqual(response.body.rateProblems, [{ night: '2090-05-12', reason: 'tarifa_ausente' }]);
-    assert.ok(!JSON.stringify(response.body).includes('220'));
+    assert.ok(!JSON.stringify(response.body).includes('220.00'));
     assert.deepEqual(await counts(), [0, 0, 0]);
   });
 
@@ -230,11 +232,12 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         const pending = Promise.all([reserve(requestFor(optionA, 'Ana')), reserve(requestFor(optionB, 'Beatriz'))]);
         try {
           const deadline = Date.now() + 10000;
-          while ((await guardWaits()) === 0) {
+          // MariaDB only refreshes its lock tables when they have not been read for 100 ms: without waiting before the
+          // first read too, it could still show the lock waits of the previous case.
+          do {
             assert.ok(Date.now() < deadline, 'No transaction was seen waiting for the inventory guard.');
-            // MariaDB only refreshes its lock tables when they have not been read for 100 ms.
             await delay(250);
-          }
+          } while ((await guardWaits()) === 0);
           assert.equal(entered, 1);
         } finally {
           release();

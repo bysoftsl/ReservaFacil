@@ -115,6 +115,23 @@ El `PATCH` indica en `resultado` qué ocurrió:
 
 Con el huésped alojado solo se puede cambiar `departure`, y sin disponibilidad responde `409`.
 
+## Entradas, salidas y ausencias — Tarea 11
+
+Ambos roles, en `/api/v1`. Las horas son las de `America/Guayaquil`.
+
+| Operación | Condiciones |
+| --- | --- |
+| `POST /reservas/:id/check-in` con `{}` o `{"anticipado":true}` | Solo el día de entrada, con la habitación asignada y lista. Antes de las 15:00 exige `anticipado` |
+| `POST /reservas/:id/check-out` con `{"operationalState":"pendiente_de_limpieza"}` o `"en_limpieza"` | Reserva en estancia, cualquier día |
+| `POST /reservas/:id/confirmar-ausencia` | Reserva confirmada, desde las 22:00 del día de entrada |
+| `PATCH /reservas/:id/huesped` con los datos que cambian | Reserva confirmada o en estancia |
+
+- El check-in y el check-out responden `200` con `{reserva, habitacion}`, y cambian ambas en la misma transacción. Si no se cumple una condición, responden `409` sin cambiar nada.
+- Para entrar otro día hay que modificar antes las fechas con `PATCH /reservas/:id`.
+- El check-out y la ausencia liberan las noches restantes sin cambiar las fechas ni el importe de la reserva.
+- Si el huésped no ha salido a las 12:30 del día previsto, su habitación deja de ofrecerse para esa noche hasta el check-out. Las reservas ya confirmadas para ella no cambian: hay que asignarles otra habitación o esperar la salida.
+- El check-in y la ausencia anulan el cambio pendiente de aprobación que tuviera la reserva.
+
 ## Stack objetivo
 
 - Node.js + NestJS

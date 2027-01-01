@@ -10,26 +10,15 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import type { ReservationData } from '../../../application/ports/out/reservations.port';
 import type { ReservationRequest } from '../../../application/use-cases/reservations.service';
 import { IsCalendarDate } from '../calendar-date.dto';
 import { IsResourceId } from '../id.dto';
+import { IfPresent } from './if-present';
 
-export class GuestDto {
-  @IsString()
-  @Matches(/\S/)
-  @MaxLength(200)
-  fullName!: string;
-
-  // Free format: guests may identify themselves with a foreign passport.
-  @IsString()
-  @Matches(/\S/)
-  @MaxLength(50)
-  identityDocument!: string;
-
+export class GuestContactDto {
   @IsOptional()
   @IsString()
   @MaxLength(32)
@@ -46,6 +35,19 @@ export class GuestDto {
   notes?: string | null;
 }
 
+export class GuestDto extends GuestContactDto {
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(200)
+  fullName!: string;
+
+  // Free format: guests may identify themselves with a foreign passport.
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(50)
+  identityDocument!: string;
+}
+
 export class CreateReservationDto {
   @IsCalendarDate()
   arrival!: string;
@@ -58,11 +60,11 @@ export class CreateReservationDto {
   @Max(65535)
   guests!: number;
 
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IfPresent()
   @IsResourceId()
   roomTypeId?: string;
 
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IfPresent()
   @IsResourceId()
   roomId?: string;
 

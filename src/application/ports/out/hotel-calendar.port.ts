@@ -1,6 +1,8 @@
+import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
+
 export const HOTEL_CALENDAR_PORT = Symbol('HOTEL_CALENDAR_PORT');
 
 export interface HotelCalendarPort {
-  /** Current date at the hotel, as YYYY-MM-DD. */
-  today(): string;
+  /** Current date and time at the hotel. */
+  now(): HotelMoment;
 }

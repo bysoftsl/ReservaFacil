@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { canAllocate, countAdditionalStays, findAvailableRooms } from './allocation';
+import { canAllocate, countAdditionalStays, findAvailableRooms, holdOverdueRooms } from './allocation';
 import type { CommittedStay, TypeAllocation } from './allocation';
 
 const date = (day: number) => `2027-05-${String(day).padStart(2, '0')}`;
@@ -122,5 +122,34 @@ describe('availability for a new stay', () => {
   it('accepts as many stays as compatible rooms in an empty hotel', () => {
     expect(countAdditionalStays(given({ rooms }), requested)).toBe(2);
     expect(countAdditionalStays(given({ rooms }), { ...requested, guests: 1 })).toBe(3);
+  });
+});
+
+describe('rooms of guests who have not left', () => {
+  const rooms = [
+    { id: 'A', capacity: 2 },
+    { id: 'B', capacity: 2 },
+  ];
+  const tonight = { guests: 2, arrival: '2027-01-31', departure: '2027-02-01' };
+  const hold = (stays: CommittedStay[], overdue: string[]) =>
+    holdOverdueRooms({ rooms, blocks: [], stays }, overdue, '2027-01-31');
+
+  it('are held for tonight only', () => {
+    const held = hold([], ['A']);
+    expect(findAvailableRooms(held, tonight)).toEqual(['B']);
+    expect(findAvailableRooms(held, { ...tonight, arrival: '2027-02-01', departure: '2027-02-02' })).toEqual([
+      'A',
+      'B',
+    ]);
+  });
+
+  it('are not held when a commitment of tonight needs them, and the others still are', () => {
+    const held = hold([{ ...tonight, roomId: 'A' }], ['A', 'B']);
+    expect(canAllocate(held)).toBe(true);
+    expect(held.blocks).toEqual([{ roomId: 'B', startsOn: '2027-01-31', endsOn: '2027-02-01' }]);
+  });
+
+  it('are not held beyond what the unassigned commitments allow', () => {
+    expect(hold([{ ...tonight, roomId: null }], ['A', 'B']).blocks).toHaveLength(1);
   });
 });

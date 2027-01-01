@@ -1,9 +1,11 @@
 import type { NightlyRate } from '../../domain/pricing/base-amount';
 import type { TypeAllocation } from '../../domain/reservation/allocation';
+import type { HotelMoment } from '../../domain/reservation/hotel-moment';
 import { ReservationState, RoomState } from '../../domain/stay-state-machine';
 import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
 import type {
   ChangeRequestData,
+  GuestData,
   ReservationData,
   ReservationsPort,
   ReservationsTransaction,
@@ -41,7 +43,7 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
   listChangeRequests = async () => this.changeRequests;
   findRoom = async (id: string) => (id === this.room.id ? this.room : null);
   findRoomType = async (id: string) => (id === this.type.id ? this.type : null);
-  allocationOf = async (_type: string, _today: string, except?: string) => ({
+  allocationOf = async (_type: string, _now: HotelMoment, except?: string) => ({
     rooms: [this.room],
     blocks: this.blocks,
     stays: this.reservations.filter(
@@ -54,12 +56,19 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
   createWaitlistRequest = async (data: Omit<WaitlistRequestData, 'id'>) => append(this.waitlist, data);
   createChangeRequest = async (data: Omit<ChangeRequestData, 'id'>) => append(this.changeRequests, data);
   updateReservation = async (id: string, changes: Partial<ReservationData>) => patch(this.reservations, id, changes);
+  updateGuest = async (id: string, changes: Partial<GuestData>) => {
+    const { guest } = this.reservations.find((row) => row.id === id) as ReservationData;
+    return patch(this.reservations, id, { guest: { ...guest, ...changes } });
+  };
+  updateRoomState = async (_id: string, operationalState: RoomState) =>
+    (this.room = { ...this.room, operationalState });
   resolveChangeRequest = async (id: string, resolution: Partial<ChangeRequestData>) =>
     patch(this.changeRequests, id, resolution);
 
   async transaction<T>(operation: (tx: ReservationsTransaction) => Promise<T>): Promise<T> {
-    const { reservations, waitlist, changeRequests } = this;
+    const { room, reservations, waitlist, changeRequests } = this;
     const before = {
+      room,
       reservations: [...reservations],
       waitlist: [...waitlist],
       changeRequests: [...changeRequests],

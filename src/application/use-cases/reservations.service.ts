@@ -52,12 +52,12 @@ export class ReservationsService {
 
   /** Confirms the reservation or, only when there is no room for it, registers a waiting request (RF-030). */
   async create(role: StaffRole, { option: room, ...stay }: ReservationRequest): Promise<ReservationOutcome> {
-    const today = this.calendar.today();
-    validateStayDates(stay.arrival, stay.departure, today);
+    const now = this.calendar.now();
+    validateStayDates(stay.arrival, stay.departure, now.date);
 
     return this.reservations.transaction(async (tx) => {
       const option = { ...stay, ...(await resolveRoom(tx, room, stay.guests)) };
-      if (!(await isAvailable(tx, option, today))) {
+      if (!(await isAvailable(tx, option, now))) {
         const request = await tx.createWaitlistRequest({
           ...option,
           status: 'en_espera',
@@ -77,6 +77,8 @@ export class ReservationsService {
         status: transition.changes.reservation,
         baseAmountUsd,
         cancellationReason: null,
+        checkedInAt: null,
+        checkedOutAt: null,
       });
       return { confirmed: true, reservation };
     });

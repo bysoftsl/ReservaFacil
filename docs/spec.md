@@ -1210,6 +1210,12 @@ conservarse conforme a la política de retención que se defina.
 - **Importe al modificar (RF-029, RF-046).** Se recalcula con las tarifas vigentes solo si cambian las fechas o el tipo.
 - **Huésped alojado (RF-070).** En una reserva «En estancia» solo se puede cambiar la fecha de salida, y solo si hay disponibilidad; en otro caso se rechaza con `409`.
 - **Cancelación (RF-036).** El motivo es un texto opcional.
+- **Check-in anticipado (RF-066).** Antes de las 15:00 la petición debe indicar expresamente que se autoriza; sin esa indicación se rechaza con `409`.
+- **Check-out (RF-043, RF-069, RF-070).** Se admite el mismo día de la entrada y también después de la salida prevista. No cambia las fechas ni el importe, no amplía la estancia y no genera cargos automáticos.
+- **Huésped que no ha salido (RF-018, RF-026, RF-068).** Desde las 12:30 del día de salida, su habitación no se ofrece para esa noche mientras no se registre el check-out. Las reservas ya confirmadas para esa habitación se mantienen.
+- **Habitación ocupada (RF-011, RF-012).** No puede desactivarse ni cambiar de tipo; el intento devuelve `409`.
+- **Ausencia (RF-072).** Se puede confirmar desde las 22:00 de la fecha de entrada; antes devuelve `409`.
+- **Datos del huésped (RF-022).** Ambos roles pueden corregirlos mientras la reserva esté «Confirmada» o «En estancia».
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.
