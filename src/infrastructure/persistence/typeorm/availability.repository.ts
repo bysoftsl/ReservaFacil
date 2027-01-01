@@ -15,7 +15,10 @@ export class TypeOrmAvailabilityRepository implements AvailabilityPort {
 
   load(today: string, roomTypeId?: string): Promise<RoomTypeAvailabilityData[]> {
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
-      const types = await manager.find(RoomType, { where: { active: true, ...(roomTypeId === undefined ? {} : { id: roomTypeId }) }, order: { id: 'ASC' } });
+      const types = await manager.find(RoomType, {
+        where: { active: true, ...(roomTypeId === undefined ? {} : { id: roomTypeId }) },
+        order: { id: 'ASC' },
+      });
       const result: RoomTypeAvailabilityData[] = [];
       for (const type of types) {
         const allocation = await loadAllocation(manager, type.id, today, false);

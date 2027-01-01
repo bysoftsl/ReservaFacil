@@ -9,6 +9,7 @@ import { RoomRate } from './entities/room-rate.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
 import { StaffUser } from './entities/staff-user.entity';
+import { WaitlistRequest } from './entities/waitlist-request.entity';
 
 export function createDataSourceOptions(database: DatabaseConfig): DataSourceOptions {
   return {
@@ -23,7 +24,7 @@ export function createDataSourceOptions(database: DatabaseConfig): DataSourceOpt
     // DATE values are hotel calendar dates, not UTC instants.
     dateStrings: ['DATE'],
     synchronize: false,
-    entities: [StaffUser, AvailabilityGuard, RoomType, Room, RoomBlock, RoomRate, Guest, Reservation],
+    entities: [StaffUser, AvailabilityGuard, RoomType, Room, RoomBlock, RoomRate, Guest, Reservation, WaitlistRequest],
     // Compiled migrations next to this file; the TypeORM CLI and the application both run from dist.
     migrations: [join(__dirname, 'migrations', '*.js')],
   };

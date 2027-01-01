@@ -49,7 +49,7 @@ export class TypeOrmRoomRatesRepository implements RoomRatesPort {
   }
 }
 
-async function listRates(manager: EntityManager, query: RoomRateQuery): Promise<RoomRateData[]> {
+export async function listRates(manager: EntityManager, query: RoomRateQuery): Promise<RoomRateData[]> {
   const { roomTypeId, from, to, after, limit } = query;
   const rates = manager
     .createQueryBuilder(RoomRate, 'rate')

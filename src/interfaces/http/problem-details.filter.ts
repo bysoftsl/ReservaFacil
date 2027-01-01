@@ -1,6 +1,8 @@
 import { STATUS_CODES, type ServerResponse } from 'node:http';
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import type { RateProblem } from '../../domain/pricing/base-amount';
+import { RateProblemException } from '../../application/rate-problem.exception';
 import { ensureRequestId } from './request-id.interceptor';
 
 const PROBLEM_CONTENT_TYPE = 'application/problem+json; charset=utf-8';
@@ -58,6 +60,9 @@ export interface ProblemDetails {
   readonly status: number;
   readonly detail: string;
   readonly instance: string;
+  /** Only for invalid rates (RF-074). */
+  readonly roomTypeId?: string;
+  readonly rateProblems?: readonly RateProblem[];
 }
 
 @Catch()
@@ -100,12 +105,21 @@ function toProblemDetails(status: number, exception: unknown, requestId: string)
   // Nest's default messages only repeat the status text ("Forbidden"); the category detail says more.
   const hasOwnMessage = clientMessage !== undefined && clientMessage !== STATUS_CODES[status];
 
-  return {
+  const problem = {
     type: category ? `${PROBLEM_TYPE_BASE_URI}${category.slug}` : 'about:blank',
     title,
     status,
     detail: hasOwnMessage ? clientMessage : (category?.detail ?? title),
     instance: `urn:uuid:${requestId}`,
+  };
+  if (!(exception instanceof RateProblemException)) return problem;
+
+  return {
+    ...problem,
+    type: `${PROBLEM_TYPE_BASE_URI}tarifas-invalidas`,
+    title: 'Tarifas inválidas',
+    roomTypeId: exception.roomTypeId,
+    rateProblems: exception.rateProblems,
   };
 }
 

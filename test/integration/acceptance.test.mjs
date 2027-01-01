@@ -463,7 +463,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     });
   });
 
-  // Reservations are written directly until their API exists (task 9).
+  // Reservations are written directly, to place them in any state and room.
   const reservations = source.getRepository(Reservation);
   const blocks = source.getRepository(RoomBlock);
   const guest = await source
@@ -492,6 +492,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
       arrivalOn,
       departureOn,
       guestCount: 2,
+      baseAmountUsd: '1.00',
       status,
     });
   const summary = ({ body }) =>

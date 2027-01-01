@@ -50,6 +50,10 @@ export class Reservation {
   @Column({ type: 'enum', enum: ReservationState })
   status!: ReservationState;
 
+  // Wider than a nightly rate, because it adds up to 90 of them.
+  @Column({ name: 'base_amount_usd', type: 'decimal', precision: 15, scale: 2 })
+  baseAmountUsd!: string;
+
   @Column({ name: 'checked_in_at', type: 'datetime', precision: 3, nullable: true })
   checkedInAt!: Date | null;
 
