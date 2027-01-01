@@ -4,6 +4,7 @@ import type { DatabaseConfig } from './database-config';
 import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { Guest } from './entities/guest.entity';
 import { Notice } from './entities/notice.entity';
+import { PaymentMovement } from './entities/payment-movement.entity';
 import { PricingRuleEntity } from './entities/pricing-rule.entity';
 import { ReservationChangeRequest } from './entities/reservation-change-request.entity';
 import { ReservationPriceLine } from './entities/reservation-price-line.entity';
@@ -44,6 +45,7 @@ export function createDataSourceOptions(database: DatabaseConfig): DataSourceOpt
       PricingRuleEntity,
       ReservationPrice,
       ReservationPriceLine,
+      PaymentMovement,
     ],
     // Compiled migrations next to this file; the TypeORM CLI and the application both run from dist.
     migrations: [join(__dirname, 'migrations', '*.js')],

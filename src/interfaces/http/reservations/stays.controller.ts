@@ -4,7 +4,7 @@ import type { StayOutcome } from '../../../application/use-cases/stays.service';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
-import { toReservationResponse } from './reservation.dto';
+import { toBalanceResponse, toReservationResponse } from './reservation.dto';
 import { CheckInDto, CheckOutDto, toGuestChanges, UpdateGuestDto } from './stay.dto';
 
 @Controller('reservas/:id')
@@ -21,7 +21,8 @@ export class StaysController {
   @Post('check-out')
   @HttpCode(200)
   async checkOut(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff, @Body() body: CheckOutDto) {
-    return toStayResponse(await this.stays.checkOut(staff, id, body.operationalState));
+    const { balance, ...outcome } = await this.stays.checkOut(staff, id, body.operationalState);
+    return { ...toStayResponse(outcome), saldo: toBalanceResponse(balance) };
   }
 
   @Post('confirmar-ausencia')

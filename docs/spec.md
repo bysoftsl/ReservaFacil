@@ -234,7 +234,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **Inventario y estancias (RF-007 a RF-017, RF-041 a RF-043).** El Administrador cambia el inventario y los bloqueos. Ambos roles pueden consultar el inventario y actualizar estados operativos ordinarios, incluso al registrar un check-out, sin eludir los permisos de bloqueo. PA-003 sigue abierta para mantenimiento y fuera de servicio. Los rechazos de check-in son validaciones, no permisos.
 - **Solicitudes y cancelaciones (RF-022, RF-023, RF-030 a RF-036).** Ambos roles pueden aportar datos del titular y presentar solicitudes dentro de los flujos autorizados. La API decide si una solicitud pasa a espera y conserva sus datos. El Recepcionista solicita un cambio sin disponibilidad; solo el Administrador aprueba esos cambios o cancela una reserva. Si el Administrador inicia ese cambio, usa el flujo directo.
 - **Avisos (RF-037 a RF-039, RF-068, RF-071 y RF-072).** Solo el sistema genera avisos. Ambos roles pueden consultarlos y atenderlos mediante las acciones autorizadas sobre la solicitud o reserva, como confirmar una solicitud en espera o confirmar una ausencia. Consultar un aviso no concede permiso para modificarlo ni para cancelar una reserva.
-- **Importes y movimientos (RF-044 a RF-054).** Cambiar tarifas, impuestos o cargos afecta los importes, por lo que se reserva al Administrador. La API calcula los importes; ambos roles pueden recibirlos en sus operaciones autorizadas, registrar pagos y consultar movimientos. Solo el Administrador registra reembolsos ya realizados por su impacto financiero; su autorización sigue en PA-008.
+- **Importes y movimientos (RF-044 a RF-054).** Cambiar tarifas, impuestos o cargos afecta los importes, por lo que se reserva al Administrador. La API calcula los importes; ambos roles pueden recibirlos en sus operaciones autorizadas, registrar pagos y consultar movimientos. Solo el Administrador registra reembolsos ya realizados por su impacto financiero; las reglas están en PA-008-resuelta.
 - **Auditoría (RF-055 a RF-062 y RF-073).** Generar eventos y determinar sus campos es tarea del sistema. La consulta se especifica aparte en RF-073 y es exclusiva del Administrador por la sensibilidad de los datos. Ningún rol puede editar o eliminar eventos.
 
 ### Máquinas de estados de habitación y reserva
@@ -1189,7 +1189,6 @@ conservarse conforme a la política de retención que se defina.
 ## 11. Preguntas abiertas
 
 - **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
-- **PA-008.** ¿Cuáles son las políticas de cancelación, reembolso, autorización de reembolsos, sobrepagos y tratamiento del saldo?
 - **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
 - **PA-012.** ¿Qué proveedor, presupuesto, objetivo de disponibilidad, configuración de respaldos, umbrales y canales de alerta se utilizarán en producción?
@@ -1214,6 +1213,13 @@ conservarse conforme a la política de retención que se defina.
   - Se aplican todos los conceptos activos, a todos los tipos de habitación. Se activan o desactivan sin fechas programadas.
   - Los cambios de configuración no alteran las reservas existentes. El total de las reservas anteriores a esta función es su importe base.
   - El sistema no incluye ningún impuesto de fábrica. Sin configuración, el total es igual al importe base. Los valores reales debe confirmarlos un responsable contable.
+- **PA-008-resuelta (RF-050 a RF-054).**
+  - Se registran pagos con la reserva confirmada, en estancia o finalizada. El anticipo, solo antes del check-in. El pago completo debe ser igual al importe pendiente. Ningún pago puede superar lo pendiente.
+  - El Administrador puede registrar reembolsos en cualquier estado, con un motivo y sin superar lo pagado menos lo ya reembolsado.
+  - El sistema no calcula penalizaciones por cancelación o ausencia: el Administrador decide cuánto se reembolsa. Una reserva cancelada o con ausencia no muestra saldo pendiente ni a favor, solo lo pagado y reembolsado.
+  - Si el total baja después de pagar, se muestra el saldo a favor sin crear un reembolso. El saldo pendiente no impide el check-out.
+  - Los movimientos no se editan ni se borran: un pago mal registrado se corrige con un reembolso que explique el motivo.
+  - Se guarda el medio de pago y una referencia opcional, nunca números de tarjeta.
 - **Cancelación (RF-036).** El motivo es un texto opcional.
 - **Check-in anticipado (RF-066).** Antes de las 15:00 la petición debe indicar expresamente que se autoriza; sin esa indicación se rechaza con `409`.
 - **Check-out (RF-043, RF-069, RF-070).** Se admite el mismo día de la entrada y también después de la salida prevista. No cambia las fechas ni el importe, no amplía la estancia y no genera cargos automáticos.
