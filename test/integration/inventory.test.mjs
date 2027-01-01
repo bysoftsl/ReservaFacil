@@ -315,16 +315,36 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
     assert.equal((await request('PATCH', `/bloqueos/${block.id}`, adminToken, { endsOn: null })).status, 409);
   });
 
+  await t.test('allows overlapping blocks and releases them independently', async () => {
+    const path = `/habitaciones/${room.id}/bloqueos`;
+    const body = { startsOn: '2027-03-01', endsOn: '2027-03-05' };
+    const first = await request('POST', path, adminToken, body);
+    const second = await request('POST', path, adminToken, body);
+    assert.deepEqual([first.status, second.status], [201, 201]);
+    const [firstBlock, secondBlock] = [await first.json(), await second.json()];
+    assert.equal((await request('DELETE', `/bloqueos/${firstBlock.id}`, adminToken)).status, 204);
+    const remaining = await (await request('GET', `/bloqueos/${secondBlock.id}`, adminToken)).json();
+    assert.equal(remaining.releasedAt, null);
+  });
+
   await t.test('deactivation preserves records and prevents registering rooms under an inactive type', async () => {
     assert.equal((await request('POST', `/habitaciones/${room.id}/desactivar`, adminToken)).status, 200);
     assert.equal((await source.getRepository(Room).findOneByOrFail({ id: room.id })).active, false);
+    const changeState = await request('PATCH', `/habitaciones/${room.id}/estado-operativo`, receptionToken, {
+      operationalState: RoomState.Ready,
+    });
+    assert.equal(changeState.status, 409);
     assert.equal((await request('PATCH', `/habitaciones/${room.id}`, adminToken, { active: true })).status, 200);
+    assert.equal((await request('POST', `/tipos-habitacion/${type.id}/desactivar`, adminToken)).status, 409);
+    assert.equal((await source.getRepository(RoomType).findOneByOrFail({ id: type.id })).active, true);
+    assert.equal((await request('POST', `/habitaciones/${room.id}/desactivar`, adminToken)).status, 200);
     assert.equal((await request('POST', `/tipos-habitacion/${type.id}/desactivar`, adminToken)).status, 200);
     assert.equal(
       (await request('POST', '/habitaciones', adminToken, { ...roomInput, number: 'inactive-type' })).status,
       409,
     );
     assert.equal((await request('PATCH', `/tipos-habitacion/${type.id}`, adminToken, { active: true })).status, 200);
+    assert.equal((await request('PATCH', `/habitaciones/${room.id}`, adminToken, { active: true })).status, 200);
     assert.equal((await request('PATCH', `/tipos-habitacion/${type.id}`, adminToken, { maxCapacity: 1 })).status, 422);
   });
 

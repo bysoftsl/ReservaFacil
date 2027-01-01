@@ -5,9 +5,13 @@ import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ACCESS_TOKEN_ISSUER_PORT } from '../../application/ports/out/access-token-issuer.port';
 import { PASSWORD_HASHER_PORT } from '../../application/ports/out/password-hasher.port';
+import { STAFF_ACCOUNTS_PORT } from '../../application/ports/out/staff-accounts.port';
 import { STAFF_CREDENTIALS_PORT } from '../../application/ports/out/staff-credentials.port';
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
+import { StaffAccountsService } from '../../application/use-cases/staff-accounts.service';
+import { StaffAccountsController } from '../../interfaces/http/staff/staff-accounts.controller';
 import { StaffUser } from '../persistence/typeorm/entities/staff-user.entity';
+import { TypeOrmStaffAccountsRepository } from '../persistence/typeorm/staff-accounts.repository';
 import { TypeOrmStaffCredentialsRepository } from '../persistence/typeorm/staff-credentials.repository';
 import { BcryptPasswordHasher } from '../security/bcrypt-password-hasher.adapter';
 import { JwtAccessTokenIssuer } from '../security/jwt-access-token-issuer.adapter';
@@ -27,11 +31,13 @@ import { JwtAuthGuard, RolesGuard } from './auth.guards';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, StaffAccountsController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     LoginUseCase,
+    StaffAccountsService,
+    { provide: STAFF_ACCOUNTS_PORT, useClass: TypeOrmStaffAccountsRepository },
     { provide: STAFF_CREDENTIALS_PORT, useClass: TypeOrmStaffCredentialsRepository },
     { provide: PASSWORD_HASHER_PORT, useClass: BcryptPasswordHasher },
     { provide: ACCESS_TOKEN_ISSUER_PORT, useClass: JwtAccessTokenIssuer },

@@ -1193,11 +1193,17 @@ conservarse conforme a la política de retención que se defina.
 - **PA-005.** ¿Qué prioridad tiene la lista de espera, cuánto dura un aviso y cómo se gestionan varios interesados en la misma disponibilidad?
 - **PA-007.** ¿Qué reglas se aplican a los precios tras cambios posteriores a la reserva o a sus tarifas, al redondeo y a los impuestos o cargos aplicables?
 - **PA-008.** ¿Cuáles son las políticas de cancelación, reembolso, autorización de reembolsos, sobrepagos y tratamiento del saldo?
-- **PA-010.** ¿Cuáles serán la política de contraseñas, la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
+- **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
 - **PA-012.** ¿Qué proveedor, presupuesto, objetivo de disponibilidad, configuración de respaldos, umbrales y canales de alerta se utilizarán en producción?
 - **PA-013.** Quedan pendientes las validaciones y esquemas detallados por operación y los procedimientos y entornos para probar rendimiento y recuperación.
 
 ### Decisiones resueltas
 
+- **Cuentas (RF-004, RF-005).** La contraseña tendrá un mínimo de 12 caracteres y un máximo de 72 bytes, el límite de bcrypt.
+- **Último administrador (RF-005, RF-006).** Siempre quedará al menos un Administrador activo: desactivar al último o quitarle el rol devuelve `409`.
+- **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
+- **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
+- **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.
+- **Bloqueos solapados (RF-015 a RF-017).** Una habitación puede tener varios bloqueos en las mismas fechas y sigue bloqueada hasta liberar todos.
 - **PA-013-resuelta.** El contrato HTTP mínimo queda definido por RNF-013-bis: estados por operación, Problem Details, paginación por cursor, formatos de fechas y correlación con `X-Request-Id`.

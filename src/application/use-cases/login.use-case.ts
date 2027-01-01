@@ -19,7 +19,7 @@ export type LoginResult =
 export class LoginUseCase {
   constructor(
     @Inject(STAFF_CREDENTIALS_PORT) private readonly staffCredentials: StaffCredentialsPort,
-    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: PasswordHasherPort,
+    @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: Pick<PasswordHasherPort, 'verify'>,
     @Inject(ACCESS_TOKEN_ISSUER_PORT) private readonly accessTokenIssuer: AccessTokenIssuerPort,
   ) {}
 

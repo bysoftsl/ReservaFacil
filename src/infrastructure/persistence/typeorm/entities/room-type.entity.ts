@@ -1,6 +1,7 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity({ name: 'room_type' })
+@Unique('uq_room_type_name', ['name'])
 @Check('chk_room_type_capacity', 'max_capacity > 0')
 export class RoomType {
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
