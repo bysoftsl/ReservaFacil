@@ -237,7 +237,10 @@ test('taxes, charges and totals (task 13)', { timeout: 60000 }, async (t) => {
   });
 
   await t.test('the migration keeps the base amount as the total of earlier reservations', async () => {
-    await source.undoLastMigration();
+    // Later migrations are undone too, until the one of this task.
+    const applied = async () =>
+      (await source.query("SELECT COUNT(*) AS total FROM migrations WHERE name LIKE 'PricingRules%'"))[0].total;
+    while (Number(await applied()) > 0) await source.undoLastMigration();
     await source.runMigrations();
     const stored = await read(taxed.id);
     assert.equal(stored.baseAmountUsd, '350.00');

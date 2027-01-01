@@ -1,5 +1,6 @@
 import type { NightlyRate } from '../../../domain/pricing/base-amount';
 import type { PricingRule, StayPrice } from '../../../domain/pricing/stay-price';
+import type { MovementTotals, MovementType } from '../../../domain/payments/balance';
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
 import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
 import type { ReservationState, RoomState } from '../../../domain/stay-state-machine';
@@ -49,6 +50,23 @@ export interface PriceVersionData extends StayPrice {
   createdAt: string;
 }
 
+export type PaymentMethod = 'efectivo' | 'tarjeta' | 'transferencia' | 'otro';
+
+/** Money that changed hands outside the API. A movement is never modified nor deleted. */
+export interface MovementData {
+  id: string;
+  reservationId: string;
+  type: MovementType;
+  amountUsd: string;
+  method: PaymentMethod;
+  reference: string | null;
+  /** Always present in a refund. */
+  reason: string | null;
+  recordedBy: string;
+  /** ISO 8601 instant in UTC. */
+  recordedAt: string;
+}
+
 export type WaitlistState = 'en_espera' | 'confirmada' | 'vencida' | 'retirada';
 
 export interface WaitlistRequestData extends RequestedStay {
@@ -93,6 +111,8 @@ export interface ReservationsTransaction {
   allocationOf(roomTypeId: string, now: HotelMoment, exceptReservationId?: string): Promise<TypeAllocation>;
   ratesOf(roomTypeId: string, from: string, to: string): Promise<NightlyRate[]>;
   activePricingRules(): Promise<PricingRule[]>;
+  movementTotals(reservationId: string): Promise<MovementTotals>;
+  createMovement(data: Omit<MovementData, 'id'>): Promise<MovementData>;
   /** Adds the next version of the price of the reservation. */
   addPrice(reservationId: string, price: StayPrice): Promise<void>;
   createReservation(data: Omit<ReservationData, 'id'>): Promise<ReservationData>;
@@ -121,6 +141,9 @@ export interface ReservationsPort {
   listChangeRequests(query: ChangeRequestQuery): Promise<ChangeRequestData[]>;
   findChangeRequest(id: string): Promise<ChangeRequestData | null>;
   findReservation(id: string): Promise<ReservationData | null>;
+  movementTotals(reservationId: string): Promise<MovementTotals>;
+  listMovements(reservationId: string, page: InventoryPageRequest): Promise<MovementData[]>;
+  findMovement(reservationId: string, id: string): Promise<MovementData | null>;
   listPrices(reservationId: string, page: InventoryPageRequest): Promise<PriceVersionData[]>;
   findWaitlistRequest(id: string): Promise<WaitlistRequestData | null>;
   /** Acquires the hotel inventory guard before reading or writing, and rolls back on failure. */

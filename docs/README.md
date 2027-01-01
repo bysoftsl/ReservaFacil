@@ -164,6 +164,22 @@ Ejemplo con valores ficticios: `{"kind":"impuesto","name":"Impuesto de ejemplo",
 - Cada concepto se redondea a centavos antes de sumarlo. Las reservas muestran `totalUsd`, y la disponibilidad, `concepts` y `totalUsd`.
 - Cambiar la configuración no altera las reservas existentes. El importe se recalcula solo al cambiar sus fechas o su tipo.
 
+## Pagos y reembolsos — Tarea 14
+
+Ejecuta antes `npm run migration:run`. La API solo anota dinero que ya se cobró o devolvió por otro medio.
+
+| Operación en `/api/v1` | Rol |
+| --- | --- |
+| `POST /reservas/:id/movimientos` con `{"type":"anticipo","amountUsd":"50.00","method":"efectivo"}` | Ambos; los reembolsos, solo Administración |
+| `GET /reservas/:id/movimientos` y `GET /reservas/:id/movimientos/:movimientoId` | Ambos |
+
+- `type`: `anticipo` (antes del check-in), `pago_parcial`, `pago_completo` (exactamente lo pendiente) o `reembolso` (con `reason` obligatorio).
+- `method`: `efectivo`, `tarjeta`, `transferencia` u `otro`. `reference` es opcional y no admite números de tarjeta.
+- La lista, el registro y el check-out incluyen `saldo`: total, pagado, reembolsado, neto, pendiente y a favor del huésped.
+- Un pago que supera lo pendiente, o un reembolso que supera lo pagado, devuelve `409`.
+- Los movimientos no se editan ni se borran. Un error se corrige con un reembolso que lo explique.
+- Un anticipo queda en la reserva donde se registró: si esta se cancela y pasa a la lista de espera, no se traslada a la reserva nueva.
+
 ## Stack objetivo
 
 - Node.js + NestJS

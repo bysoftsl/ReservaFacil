@@ -59,7 +59,7 @@ Migraciones versionadas, `synchronize: false` y `utf8mb4`. Identificadores `BIGI
 | `room_rate` | `room_type_id` FK, `night DATE`, `amount_usd DECIMAL(13,2)`, `UNIQUE (room_type_id, night)`. Un rango de carga, si se incorpora, se descompone en noches y se escribe atómicamente. |
 | `pricing_rule` | Impuesto o cargo con nombre único, modalidad (porcentaje, fijo por estancia o fijo por noche), `value DECIMAL(19,6)` (porcentaje o importe según la modalidad), si se calcula sobre los cargos y estado activo. Solo Administración escribe. |
 | `reservation_price` / `reservation_price_line` | Versión de cálculo por reserva (`UNIQUE (reservation_id, version)`), subtotal y total; líneas con la noche o concepto aplicado y el importe exacto. Guardar los valores usados, no solo referencias a una tarifa editable. |
-| `payment_movement` | `reservation_id` y `recorded_by` como FK; tipo de movimiento (`anticipo`, `pago_parcial`, `pago_completo`, `reembolso`), `amount_usd DECIMAL(13,2)` positivo y fecha de registro. Registrar no equivale a ejecutar ni autorizar el pago o reembolso. |
+| `payment_movement` | `reservation_id` y `recorded_by` como FK; tipo de movimiento (`anticipo`, `pago_parcial`, `pago_completo`, `reembolso`), `amount_usd DECIMAL(13,2)` positivo, medio de pago, referencia opcional, motivo (obligatorio en un reembolso) y fecha de registro. Solo se insertan filas. Registrar no equivale a ejecutar ni autorizar el pago o reembolso. |
 | `audit_event` | Fecha, acción, resultado, `actor_id NULL`, tipo e ID del recurso cuando se conozcan, y `request_id CHAR(36) NULL`. Solo inserción desde el sistema y lectura administrativa. Índice `(occurred_at, id)` para el cursor. |
 | `availability_guard` | Fila fija por hotel de este MVP, creada en migración y bloqueada por su clave primaria. Si falta, la escritura falla; nunca se omite el bloqueo ni se crea la fila durante una reserva. |
 
@@ -104,7 +104,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | `GET /tarifas?roomTypeId=&from=&to=`; `GET /tarifas/{id}` | Ambos | `200` lista paginada por noche o detalle. |
 | `POST /impuestos-y-cargos`; `GET /impuestos-y-cargos`; `GET /impuestos-y-cargos/{id}`; `PATCH /impuestos-y-cargos/{id}` | Administrador | `201` con `Location`; `200` lista, detalle o actualización; `409` por nombre repetido; `422` por configuración inválida. |
 | `GET /reservas/{id}/importes` | Ambos | `200` lista paginada con cada versión del importe y su desglose. |
-| `POST /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos/{movimientoId}` | Ambos; solo Administrador registra reembolsos | `201` con `Location`; `200` lista o detalle; `422` para importes inválidos. Aplicar las reglas pendientes de PA-008 antes de habilitar los flujos que dependan de ellas. |
+| `POST /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos/{movimientoId}` | Ambos; solo Administrador registra reembolsos | `201` con `Location`; `200` lista o detalle; `422` para importes inválidos. `409` si supera lo pendiente o lo reembolsable (PA-008). La lista incluye el saldo. |
 | `GET /auditoria/eventos` | Administrador | `200` lista paginada; solo lectura, sin contraseñas, tokens ni datos personales innecesarios. |
 
 **Componentes de OpenAPI que se deben implementar:**
@@ -132,7 +132,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | Estancias y avisos | **Tarea 11 — Registrar estancias y ausencias** | Check-in/out atómicos, zona del hotel y liberación de noches, sin saltos de estado; verificar CA-041 a CA-043 y CA-076 a CA-083 donde corresponda. |
 | Estancias y avisos | **Tarea 12 — Lista de espera y avisos** | Confirmación manual con nueva comprobación, consultas y trabajo interno deduplicado para disponibilidad, salida tardía (12:30) y posible ausencia (22:00). PA-005 está resuelta en la especificación. |
 | Finanzas y auditoría | **Tarea 13 — Impuestos, cargos y total** | Calcular importes exactos y persistir el desglose con la reserva, incluyendo casos de redondeo y cambios de tarifas aprobados. |
-| Finanzas y auditoría | **Tarea 14 — Movimientos manuales** | Registrar y consultar movimientos según roles; validar PA-008 antes de habilitar las reglas de reembolso y saldo que dependan de ella. |
+| Finanzas y auditoría | **Tarea 14 — Movimientos manuales** | Registrar y consultar movimientos según roles, con las reglas de saldo y reembolso de PA-008. |
 | Finanzas y auditoría | **Tarea 15 — Auditoría funcional** | Instrumentar los eventos exigidos al añadir cada operación y cerrar la cobertura aquí; lectura exclusiva del Administrador y filtrado de datos sensibles. |
 | Validación final | **Tarea 16 — Contratos y pruebas de extremo a extremo** | Comparar OpenAPI con respuestas reales; ejecutar Jest para dominio y aplicación y Playwright para flujos HTTP, sin simular MySQL en pruebas de integridad. |
 | Validación final | **Tarea 17 — Operabilidad y aceptación** | Tras acordar PA-013, ejecutar CA-068 (10 usuarios; al menos 95 % de consultas en 5 s o menos) y CA-069 (restauración y pérdida de datos de hasta 1 h cada una). Validar TLS y registros correlacionados; no usar datos reales antes de las revisiones de PA-011 y PA-012. |

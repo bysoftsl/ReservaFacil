@@ -1,3 +1,4 @@
+import { fromCents, toCents } from '../../domain/pricing/base-amount';
 import type { NightlyRate } from '../../domain/pricing/base-amount';
 import type { PricingRule, StayPrice } from '../../domain/pricing/stay-price';
 import type { TypeAllocation } from '../../domain/reservation/allocation';
@@ -7,6 +8,7 @@ import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
 import type {
   ChangeRequestData,
   GuestData,
+  MovementData,
   PriceVersionData,
   ReservationData,
   ReservationsPort,
@@ -34,6 +36,7 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
   ];
   rules: PricingRule[] = [];
   prices: PriceVersionData[] = [];
+  movements: MovementData[] = [];
   reservations: ReservationData[] = [];
   waitlist: WaitlistRequestData[] = [];
   changeRequests: ChangeRequestData[] = [];
@@ -60,6 +63,16 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
   ratesOf = async () => this.rates;
   activePricingRules = async () => this.rules;
   listPrices = async () => this.prices;
+  listMovements = async () => this.movements;
+  findMovement = async (_reservationId: string, id: string) => this.movements.find((row) => row.id === id) ?? null;
+  createMovement = async (data: Omit<MovementData, 'id'>) => append(this.movements, data);
+  movementTotals = async () => {
+    const add = (refunds: boolean) =>
+      this.movements
+        .filter(({ type }) => (type === 'reembolso') === refunds)
+        .reduce((sum, { amountUsd }) => sum + toCents(amountUsd), 0n);
+    return { paidUsd: fromCents(add(false)), refundedUsd: fromCents(add(true)) };
+  };
   addPrice = async (_reservationId: string, price: StayPrice) => {
     append(this.prices, { ...price, version: this.prices.length + 1, createdAt: new Date().toISOString() });
   };
@@ -78,10 +91,11 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
     patch(this.changeRequests, id, resolution);
 
   async transaction<T>(operation: (tx: ReservationsTransaction) => Promise<T>): Promise<T> {
-    const { room, prices, reservations, waitlist, changeRequests } = this;
+    const { room, prices, movements, reservations, waitlist, changeRequests } = this;
     const before = {
       room,
       prices: [...prices],
+      movements: [...movements],
       reservations: [...reservations],
       waitlist: [...waitlist],
       changeRequests: [...changeRequests],

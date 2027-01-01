@@ -1,4 +1,6 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { calculateBalance } from '../../domain/payments/balance';
+import type { Balance } from '../../domain/payments/balance';
 import { isCheckInOpen, isPossibleNoShow } from '../../domain/reservation/hotel-moment';
 import { ReservationState } from '../../domain/stay-state-machine';
 import type { RoomState } from '../../domain/stay-state-machine';
@@ -19,6 +21,11 @@ import type { Staff } from './reservation-records';
 export interface StayOutcome {
   reservation: ReservationData;
   room: RoomData;
+}
+
+export interface CheckOutOutcome extends StayOutcome {
+  /** A pending amount does not prevent the departure (PA-008). */
+  balance: Balance;
 }
 
 @Injectable()
@@ -62,7 +69,7 @@ export class StaysService {
   }
 
   /** RF-043 and RF-069: a finished reservation commits no nights, so the unused ones are free from now on. */
-  checkOut(staff: Staff, id: string, target: RoomState): Promise<StayOutcome> {
+  checkOut(staff: Staff, id: string, target: RoomState): Promise<CheckOutOutcome> {
     return this.reservations.transaction(async (tx) => {
       const reservation = await requireReservation(tx, id);
       if (reservation.status !== ReservationState.InStay) {
@@ -78,12 +85,14 @@ export class StaysService {
       if (!result.ok || room === null) {
         throw new ConflictException('Al salir, la habitacion solo puede quedar pendiente de limpieza o en limpieza.');
       }
+      const finished = await tx.updateReservation(id, {
+        status: result.changes.reservation,
+        checkedOutAt: new Date().toISOString(),
+      });
       return {
-        reservation: await tx.updateReservation(id, {
-          status: result.changes.reservation,
-          checkedOutAt: new Date().toISOString(),
-        }),
+        reservation: finished,
         room: await tx.updateRoomState(room.id, requireRoomState(result.changes.room)),
+        balance: calculateBalance(finished.status, finished.totalUsd, await tx.movementTotals(id)),
       };
     });
   }

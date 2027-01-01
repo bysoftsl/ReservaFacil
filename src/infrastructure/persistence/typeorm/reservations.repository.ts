@@ -6,6 +6,7 @@ import type {
   ChangeRequestData,
   ChangeRequestQuery,
   GuestData,
+  MovementData,
   PriceVersionData,
   ReservationData,
   ReservationQuery,
@@ -15,7 +16,9 @@ import type {
   WaitlistQuery,
   WaitlistRequestData,
 } from '../../../application/ports/out/reservations.port';
+import type { MovementTotals } from '../../../domain/payments/balance';
 import { Guest } from './entities/guest.entity';
+import { PaymentMovement } from './entities/payment-movement.entity';
 import { ReservationChangeRequest } from './entities/reservation-change-request.entity';
 import { ReservationPriceLine } from './entities/reservation-price-line.entity';
 import { ReservationPrice } from './entities/reservation-price.entity';
@@ -46,6 +49,24 @@ export class TypeOrmReservationsRepository implements ReservationsPort {
       take: limit + 1,
     });
     return rows.map(toReservation);
+  }
+
+  movementTotals(reservationId: string): Promise<MovementTotals> {
+    return movementTotals(this.dataSource.manager, reservationId);
+  }
+
+  async listMovements(reservationId: string, { after, limit }: InventoryPageRequest): Promise<MovementData[]> {
+    const rows = await this.dataSource.manager.find(PaymentMovement, {
+      where: { reservationId, ...(after ? { id: MoreThan(after) } : {}) },
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    return rows.map(toMovement);
+  }
+
+  async findMovement(reservationId: string, id: string): Promise<MovementData | null> {
+    const row = await this.dataSource.manager.findOne(PaymentMovement, { where: { id, reservationId } });
+    return row && toMovement(row);
   }
 
   async listPrices(reservationId: string, { after, limit }: InventoryPageRequest): Promise<PriceVersionData[]> {
@@ -101,6 +122,11 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
     allocationOf: (roomTypeId, now, except) => loadAllocation(manager, roomTypeId, now, true, except),
     ratesOf: (roomTypeId, from, to) => listRates(manager, { roomTypeId, from, to }),
     activePricingRules: () => listActiveRules(manager),
+    movementTotals: (reservationId) => movementTotals(manager, reservationId),
+    async createMovement({ recordedAt, ...data }) {
+      const row = manager.create(PaymentMovement, { ...data, recordedAt: new Date(recordedAt) });
+      return toMovement(await manager.save(PaymentMovement, row));
+    },
     async addPrice(reservationId, { nights, baseAmountUsd, concepts, totalUsd }) {
       const version = (await manager.maximum(ReservationPrice, 'version', { reservationId })) ?? 0;
       const price = await manager.save(
@@ -269,6 +295,33 @@ function toReservation(row: Reservation): ReservationData {
     cancellationReason,
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
     checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
+  };
+}
+
+/** Added by the database, which returns the exact decimals as strings. */
+async function movementTotals(manager: EntityManager, reservationId: string): Promise<MovementTotals> {
+  const totals = await manager
+    .createQueryBuilder(PaymentMovement, 'movement')
+    .select("COALESCE(SUM(CASE WHEN movement.type <> 'reembolso' THEN movement.amountUsd END), 0.00)", 'paidUsd')
+    .addSelect("COALESCE(SUM(CASE WHEN movement.type = 'reembolso' THEN movement.amountUsd END), 0.00)", 'refundedUsd')
+    .where('movement.reservationId = :reservationId', { reservationId })
+    .getRawOne<MovementTotals>();
+  if (!totals) throw new Error('The movements could not be added.');
+  return { paidUsd: totals.paidUsd, refundedUsd: totals.refundedUsd };
+}
+
+function toMovement(row: PaymentMovement): MovementData {
+  const { id, reservationId, type, amountUsd, method, reference, reason, recordedBy, recordedAt } = row;
+  return {
+    id,
+    reservationId,
+    type,
+    amountUsd,
+    method,
+    reference,
+    reason,
+    recordedBy,
+    recordedAt: recordedAt.toISOString(),
   };
 }
 

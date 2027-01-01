@@ -138,6 +138,15 @@ test('check-in, check-out and no-shows (task 11)', { timeout: 60000 }, async (t)
     assert.deepEqual(exit.body, {
       reserva: { ...entry.body.reserva, status: 'finalizada', checkedOutAt: exit.body.reserva.checkedOutAt },
       habitacion: { ...room, operationalState: 'pendiente_de_limpieza' },
+      saldo: {
+        totalUsd: '200.00',
+        paidUsd: '0.00',
+        refundedUsd: '0.00',
+        netPaidUsd: '0.00',
+        pendingUsd: '200.00',
+        creditUsd: '0.00',
+        currency: 'USD',
+      },
     });
     assert.ok(exit.body.reserva.checkedOutAt >= checkedInAt);
     assert.deepEqual(await read(reservation.id), exit.body.reserva);
