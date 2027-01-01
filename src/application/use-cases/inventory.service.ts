@@ -1,9 +1,13 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { canAllocate } from '../../domain/reservation/allocation';
 import type { RoomState, StaffRole } from '../../domain/stay-state-machine';
-import { INVENTORY_PORT, INVENTORY_TEST_WRITES } from '../ports/out/inventory.port';
+import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
+import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
+import { INVENTORY_PORT } from '../ports/out/inventory.port';
 import type {
   InventoryPageRequest,
   InventoryPort,
+  InventoryTransaction,
   RoomBlockData,
   RoomData,
   RoomTypeData,
@@ -20,7 +24,7 @@ type CreateBlock = { startsOn: string; endsOn?: string | null };
 export class InventoryService {
   constructor(
     @Inject(INVENTORY_PORT) private readonly inventory: InventoryPort,
-    @Inject(INVENTORY_TEST_WRITES) private readonly allowRestrictedWrites: boolean,
+    @Inject(HOTEL_CALENDAR_PORT) private readonly calendar: HotelCalendarPort,
     private readonly transitions: ChangeStayStateUseCase,
   ) {}
 
@@ -60,9 +64,7 @@ export class InventoryService {
         maxCapacity: input.maxCapacity ?? current.maxCapacity,
         active: input.active ?? current.active,
       };
-      if ((current.active && !updated.active) || updated.maxCapacity < current.maxCapacity) {
-        this.assertRestrictedWrites();
-      }
+      // Rooms are not touched here, so the type of a committed room stays active and with enough capacity (RF-065).
       if (current.active && !updated.active) {
         const rooms = await tx.roomsWithType(id);
         if (rooms.some((room) => room.active)) {
@@ -114,19 +116,20 @@ export class InventoryService {
         description: input.description === undefined ? current.description : input.description,
         active: input.active ?? current.active,
       };
-      if (
-        (current.active && !updated.active) ||
-        updated.capacity < current.capacity ||
-        updated.roomTypeId !== current.roomTypeId
-      ) {
-        this.assertRestrictedWrites();
-      }
       const type = requireRecord(await tx.findRoomType(updated.roomTypeId), 'Tipo de habitacion');
       if (!type.active && (updated.roomTypeId !== current.roomTypeId || (!current.active && updated.active))) {
         throw new ConflictException('El tipo de habitacion esta desactivado.');
       }
       validateCapacity(updated.capacity, type.maxCapacity);
-      return tx.saveRoom(updated);
+      const saved = await tx.saveRoom(updated);
+      if (
+        (current.active && !updated.active) ||
+        updated.capacity < current.capacity ||
+        updated.roomTypeId !== current.roomTypeId
+      ) {
+        await this.assertCommitmentsFit(tx, current.roomTypeId);
+      }
+      return saved;
     });
   }
 
@@ -147,11 +150,13 @@ export class InventoryService {
 
   createBlock(roomId: string, input: CreateBlock): Promise<RoomBlockData> {
     return this.inventory.transaction(async (tx) => {
-      requireRecord(await tx.findRoom(roomId), 'Habitacion');
+      const room = requireRecord(await tx.findRoom(roomId), 'Habitacion');
       const endsOn = input.endsOn ?? null;
       validateInterval(input.startsOn, endsOn);
-      this.assertRestrictedWrites();
-      return tx.saveBlock({ roomId, startsOn: input.startsOn, endsOn, releasedAt: null });
+      this.assertBlockStart(input.startsOn);
+      const block = await tx.saveBlock({ roomId, startsOn: input.startsOn, endsOn, releasedAt: null });
+      await this.assertCommitmentsFit(tx, room.roomTypeId);
+      return block;
     });
   }
 
@@ -162,8 +167,11 @@ export class InventoryService {
       const startsOn = input.startsOn ?? block.startsOn;
       const endsOn = input.endsOn === undefined ? block.endsOn : input.endsOn;
       validateInterval(startsOn, endsOn);
-      this.assertRestrictedWrites();
-      return tx.saveBlock({ ...block, startsOn, endsOn });
+      if (startsOn !== block.startsOn) this.assertBlockStart(startsOn);
+      const room = requireRecord(await tx.findRoom(block.roomId), 'Habitacion');
+      const saved = await tx.saveBlock({ ...block, startsOn, endsOn });
+      await this.assertCommitmentsFit(tx, room.roomTypeId);
+      return saved;
     });
   }
 
@@ -174,9 +182,16 @@ export class InventoryService {
     });
   }
 
-  private assertRestrictedWrites(): void {
-    if (!this.allowRestrictedWrites) {
-      throw new ConflictException('Operacion deshabilitada hasta implementar RF-065 en la Tarea 8.');
+  // RF-065: runs on the data already changed by the transaction, so a rejection also rolls the change back.
+  private async assertCommitmentsFit(tx: InventoryTransaction, roomTypeId: string): Promise<void> {
+    if (!canAllocate(await tx.allocationOf(roomTypeId, this.calendar.today()))) {
+      throw new ConflictException('El cambio dejaria sin habitacion compatible a una reserva confirmada.');
+    }
+  }
+
+  private assertBlockStart(startsOn: string): void {
+    if (startsOn < this.calendar.today()) {
+      throw new UnprocessableEntityException('El bloqueo no puede empezar en una fecha pasada.');
     }
   }
 }

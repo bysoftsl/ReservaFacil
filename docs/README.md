@@ -50,8 +50,7 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 - El `PATCH` ordinario no acepta `operationalState`. Su endpoint específico recibe `{"operationalState":"pendiente_de_limpieza"}`; la máquina de estados valida la transición y un rechazo devuelve `409` sin cambios. Un estado inicial prohibido devuelve `422`. La capacidad de una habitación no puede superar la del tipo.
 - Bloqueos: `{"startsOn":"2027-01-10","endsOn":"2027-01-12"}` representa `[inicio, fin)`; omitir `endsOn` o enviarlo como `null` crea un bloqueo indefinido. Fechas inválidas: `400`; fin no posterior al inicio: `422`. `DELETE` registra `releasedAt`, conserva el historial y devuelve `204`.
 - Las altas devuelven `201` con `Location`. Los listados aceptan `limit` (1–100, por defecto 25) y `cursor`; devuelven `{items,nextCursor}` en orden de ID ascendente. Un cursor no puede reutilizarse en otra colección.
-- **RF-065 pendiente:** bloqueos nuevos y su edición, desactivaciones, reducciones de capacidad y cambios de tipo de una habitación devuelven `409` por defecto. `PATCH ... {"active":true}` permite reactivar; desactivar no borra ni cambia el estado operativo. Un tipo con habitaciones activas no se puede desactivar, y una habitación desactivada no admite cambios de estado operativo (`409`). Los bloqueos de una habitación pueden solaparse.
-- **Solo para pruebas aisladas:** `NODE_ENV=test` junto con `INVENTORY_TEST_WRITES=true` habilita las operaciones pendientes para probar su persistencia. La aplicación rechaza esta opción fuera de `test`. No habilita RF-065 ni debe usarse con reservas reales; la simulación de compromisos se implementará en la Tarea 8.
+- **RF-065:** un bloqueo, una desactivación, una reducción de capacidad o un cambio de tipo se rechaza con `409` si dejaría sin habitación compatible a una reserva confirmada o en estancia. Un bloqueo no puede empezar en una fecha pasada (`422`). `PATCH ... {"active":true}` permite reactivar; desactivar no borra ni cambia el estado operativo. Un tipo con habitaciones activas no se puede desactivar, y una habitación desactivada no admite cambios de estado operativo (`409`). Los bloqueos de una habitación pueden solaparse.
 - Las escrituras adquieren primero `availability_guard.id=1` en una transacción `REPEATABLE READ`; el estado se lee bloqueado y se guarda en la misma transacción. Si falta la fila de control, la operación falla sin escribir.
 
 ## Tarifas — Tarea 7
@@ -67,6 +66,16 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 - Un rango admite hasta 366 noches y se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa.
 - Un importe cero o una noche pasada (fecha de `America/Guayaquil`) devuelve `422`; un tipo desactivado, `409`.
 - [RoomRatesService](../src/application/use-cases/room-rates.service.ts) calcula el importe base de una estancia e informa las noches sin tarifa o con tarifas solapadas. Aún no tiene endpoint: lo usarán las reservas.
+
+## Disponibilidad — Tarea 8
+
+`GET /api/v1/disponibilidad?arrival=2027-05-10&departure=2027-05-12&guests=2` (ambos roles; `roomTypeId` es opcional) devuelve, por cada tipo activo con capacidad suficiente:
+
+- `rooms`: habitaciones que se pueden reservar para toda la estancia sin dejar a otra reserva sin sitio. El estado de limpieza de hoy no influye.
+- `additionalReservations`: cuántas reservas iguales más se pueden aceptar a la vez. Puede ser menor que el número de habitaciones si hay reservas sin asignar.
+- `baseAmountUsd`: importe base, o `null` con las noches afectadas en `rateProblems`.
+
+Fechas iguales, invertidas o pasadas, y estancias de más de 90 noches, devuelven `422`. El [cálculo de asignación](../src/domain/reservation/allocation.ts) es exacto y también lo usa RF-065. Las tablas `guest` y `reservation` ya existen; su API llega con la Tarea 9.
 
 ## Stack objetivo
 

@@ -1203,6 +1203,8 @@ conservarse conforme a la política de retención que se defina.
 - **Cuentas (RF-004, RF-005).** La contraseña tendrá un mínimo de 12 caracteres y un máximo de 72 bytes, el límite de bcrypt.
 - **Último administrador (RF-005, RF-006).** Siempre quedará al menos un Administrador activo: desactivar al último o quitarle el rol devuelve `409`.
 - **Tarifas (RF-044, RF-045).** Se definen por noche o por un rango `[inicio, fin)` de hasta 366 noches, que se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa. El importe es mayor que cero. No se crean ni modifican tarifas de noches pasadas, según la fecha del hotel, ni se crean para tipos desactivados. Ambos roles pueden consultarlas; solo el Administrador las escribe.
+- **Disponibilidad (RF-018).** El tipo es opcional. La respuesta muestra, por tipo, las habitaciones libres, cuántas reservas más se pueden aceptar y el importe base; si falta una tarifa, indica las noches sin precio. Se rechazan con `422` las entradas pasadas y las estancias de más de 90 noches.
+- **Inicio de un bloqueo (RF-015, RF-016).** No puede ser una fecha pasada.
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.

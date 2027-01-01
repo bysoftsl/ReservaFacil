@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { parseAuthConfig } from './infrastructure/auth/auth-config';
 import { AuthModule } from './infrastructure/auth/auth.module';
+import { AvailabilityModule } from './infrastructure/availability/availability.module';
 import { InventoryModule } from './infrastructure/inventory/inventory.module';
 import { createDataSourceOptions } from './infrastructure/persistence/typeorm/data-source-options';
 import { parseDatabaseConfig } from './infrastructure/persistence/typeorm/database-config';
@@ -51,6 +52,7 @@ import { RequestIdInterceptor } from './interfaces/http/request-id.interceptor';
     AuthModule,
     InventoryModule,
     PricingModule,
+    AvailabilityModule,
   ],
   controllers: [AppController],
   providers: [
