@@ -6,7 +6,7 @@
 
 1. Define las variables de [.env.example](../.env.example). En el servidor: `NODE_ENV=production`, `HOST=127.0.0.1`, `JWT_EXPIRES_IN=8h` y un `JWT_SECRET` propio.
 2. Haz una copia de la base y ejecuta `npm run migration:run` **antes** de arrancar cada versión nueva.
-3. Arranca con `npm run start:prod`. Comprueba que `/health` responde `200`.
+3. Arranca con `npm run start:prod`. Comprueba que `/health` responde `200` y que `/` muestra el acceso. Si falta la interfaz, ejecuta `npm run build`.
 4. Solo la primera vez, crea el administrador con `npm run crear:admin`. No uses `npm run seed:admin`: su contraseña es conocida.
 
 ### Primer administrador

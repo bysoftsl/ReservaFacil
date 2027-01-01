@@ -67,8 +67,8 @@ export class RoomRatesService {
     this.assertNotPast(nights[0]);
     return this.rates.transaction(async (tx) => {
       const type = await tx.lockRoomType(roomTypeId);
-      if (type === null) throw new NotFoundException('Tipo de habitacion no encontrado.');
-      if (!type.active) throw new ConflictException('El tipo de habitacion esta desactivado.');
+      if (type === null) throw new NotFoundException('Tipo de habitación no encontrado.');
+      if (!type.active) throw new ConflictException('El tipo de habitación está desactivado.');
       const last = nights[nights.length - 1];
       const existing = (await tx.list({ roomTypeId, from: nights[0] })).filter(({ night }) => night <= last);
       if (existing.length > 0) {

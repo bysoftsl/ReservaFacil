@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+# Se genera desde docs/openapi.json al compilar
+web/src/api-schema.d.ts
 .env
 .env.*
 !.env.example

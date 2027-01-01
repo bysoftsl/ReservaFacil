@@ -24,7 +24,7 @@ export async function requireReservation(tx: ReservationsTransaction, id: string
 
 export function requireConfirmed(reservation: ReservationData): void {
   if (reservation.status !== ReservationState.Confirmed) {
-    throw new ConflictException('La reserva no esta confirmada.');
+    throw new ConflictException('La reserva no está confirmada.');
   }
 }
 

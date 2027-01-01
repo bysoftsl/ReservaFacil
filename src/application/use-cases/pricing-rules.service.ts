@@ -32,7 +32,7 @@ export class PricingRulesService {
   async update(id: string, change: PricingRuleChange): Promise<PricingRuleData> {
     const updated = await this.rules.update(id, (current) => {
       if (change.mode !== undefined && change.mode !== current.mode && change.value === undefined) {
-        throw new UnprocessableEntityException('Al cambiar la modalidad hay que indicar tambien el valor.');
+        throw new UnprocessableEntityException('Al cambiar la modalidad hay que indicar también el valor.');
       }
       return validateRule({ ...current, ...change });
     });
@@ -55,7 +55,7 @@ function validateRule<T extends Omit<PricingRuleData, 'id'>>(rule: T): T {
     );
   }
   if (rule.appliesToCharges && (rule.kind !== 'impuesto' || rule.mode !== 'porcentaje')) {
-    throw new UnprocessableEntityException('Solo un impuesto porcentual puede calcularse tambien sobre los cargos.');
+    throw new UnprocessableEntityException('Solo un impuesto porcentual puede calcularse también sobre los cargos.');
   }
   return { ...rule, value };
 }

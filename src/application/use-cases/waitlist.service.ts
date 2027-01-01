@@ -37,7 +37,7 @@ export class WaitlistService {
       const request = await requireWaiting(tx, id);
       const now = this.calendar.now();
       if (request.arrival < now.date) {
-        throw new ConflictException('La solicitud esta vencida: su fecha de entrada ya paso.');
+        throw new ConflictException('La solicitud está vencida: su fecha de entrada ya pasó.');
       }
       const requested = request.roomId === null ? { roomTypeId: request.roomTypeId } : { roomId: request.roomId };
       const option = { ...request, ...(await resolveRoom(tx, requested, request.guests)) };
@@ -65,6 +65,6 @@ function requireRequest(request: WaitlistRequestData | null): WaitlistRequestDat
 
 async function requireWaiting(tx: ReservationsTransaction, id: string): Promise<WaitlistRequestData> {
   const request = requireRequest(await tx.findWaitlistRequest(id));
-  if (request.status !== 'en_espera') throw new ConflictException('La solicitud ya no esta en espera.');
+  if (request.status !== 'en_espera') throw new ConflictException('La solicitud ya no está en espera.');
   return request;
 }

@@ -47,8 +47,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq mariadb-client
       - run: npm run build
       - run: npx eslint .
-      - run: npx prettier --check src test scripts
+      - run: npx prettier --check src test scripts web
       - run: npm test
-      - run: node --test src/domain/stay-state-machine.test.mjs
+      - run: node --test src/domain/stay-state-machine.test.mjs web/src/format.test.mjs
       - run: node --test "test/integration/*.test.mjs"
       - run: npx playwright test

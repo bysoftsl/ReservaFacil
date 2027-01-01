@@ -51,11 +51,11 @@ export class InventoryService {
   }
 
   async getRoomType(id: string): Promise<RoomTypeData> {
-    return requireRecord(await this.inventory.findRoomType(id), 'Tipo de habitacion');
+    return requireRecord(await this.inventory.findRoomType(id), 'Tipo de habitación');
   }
 
   async getRoom(id: string): Promise<RoomData> {
-    return requireRecord(await this.inventory.findRoom(id), 'Habitacion');
+    return requireRecord(await this.inventory.findRoom(id), 'Habitación');
   }
 
   async getBlock(id: string): Promise<RoomBlockData> {
@@ -70,7 +70,7 @@ export class InventoryService {
 
   updateRoomType(id: string, input: UpdateRoomType): Promise<RoomTypeData> {
     return this.inventory.transaction(async (tx) => {
-      const current = requireRecord(await tx.findRoomType(id), 'Tipo de habitacion');
+      const current = requireRecord(await tx.findRoomType(id), 'Tipo de habitación');
       const updated = {
         ...current,
         name: input.name ?? current.name,
@@ -99,15 +99,15 @@ export class InventoryService {
 
   createRoom(role: StaffRole, input: CreateRoom): Promise<RoomData> {
     return this.inventory.transaction(async (tx) => {
-      const type = requireRecord(await tx.findRoomType(input.roomTypeId), 'Tipo de habitacion');
-      if (!type.active) throw new ConflictException('El tipo de habitacion esta desactivado.');
+      const type = requireRecord(await tx.findRoomType(input.roomTypeId), 'Tipo de habitación');
+      if (!type.active) throw new ConflictException('El tipo de habitación está desactivado.');
       validateCapacity(input.capacity, type.maxCapacity);
       const result = this.transitions.execute(role, {
         action: 'register-room',
         room: null,
         target: input.operationalState,
       });
-      if (!result.ok) throw new UnprocessableEntityException('El estado inicial de la habitacion no esta permitido.');
+      if (!result.ok) throw new UnprocessableEntityException('El estado inicial de la habitación no está permitido.');
       if (result.changes.room === undefined) throw new Error('The room transition did not return a room state.');
       return tx.saveRoom({
         ...input,
@@ -120,7 +120,7 @@ export class InventoryService {
 
   updateRoom(id: string, input: UpdateRoom): Promise<RoomData> {
     return this.inventory.transaction(async (tx) => {
-      const current = requireRecord(await tx.findRoom(id), 'Habitacion');
+      const current = requireRecord(await tx.findRoom(id), 'Habitación');
       const updated = {
         ...current,
         number: input.number ?? current.number,
@@ -135,11 +135,11 @@ export class InventoryService {
         current.operationalState === RoomState.Occupied &&
         (!updated.active || updated.roomTypeId !== current.roomTypeId)
       ) {
-        throw new ConflictException('No se puede desactivar ni cambiar de tipo una habitacion ocupada.');
+        throw new ConflictException('No se puede desactivar ni cambiar de tipo una habitación ocupada.');
       }
-      const type = requireRecord(await tx.findRoomType(updated.roomTypeId), 'Tipo de habitacion');
+      const type = requireRecord(await tx.findRoomType(updated.roomTypeId), 'Tipo de habitación');
       if (!type.active && (updated.roomTypeId !== current.roomTypeId || (!current.active && updated.active))) {
-        throw new ConflictException('El tipo de habitacion esta desactivado.');
+        throw new ConflictException('El tipo de habitación está desactivado.');
       }
       validateCapacity(updated.capacity, type.maxCapacity);
       const saved = await tx.saveRoom(updated);
@@ -156,8 +156,8 @@ export class InventoryService {
 
   changeRoomState(id: string, role: StaffRole, target: RoomState): Promise<RoomData> {
     return this.inventory.transaction(async (tx) => {
-      const room = requireRecord(await tx.findRoom(id), 'Habitacion');
-      if (!room.active) throw new ConflictException('La habitacion esta desactivada.');
+      const room = requireRecord(await tx.findRoom(id), 'Habitación');
+      if (!room.active) throw new ConflictException('La habitación está desactivada.');
       const result = this.transitions.execute(role, {
         action: 'change-room-state',
         room: room.operationalState,
@@ -167,7 +167,7 @@ export class InventoryService {
         if (result.reason === 'role_not_allowed') {
           throw new ForbiddenException('Solo un administrador puede poner o quitar el estado fuera de servicio.');
         }
-        throw new ConflictException('La transicion de estado operativo no esta permitida.');
+        throw new ConflictException('La transición de estado operativo no está permitida.');
       }
       if (result.changes.room === undefined) throw new Error('The room transition did not return a room state.');
       return tx.saveRoom({ ...room, operationalState: result.changes.room });
@@ -176,7 +176,7 @@ export class InventoryService {
 
   createBlock(roomId: string, input: CreateBlock): Promise<RoomBlockData> {
     return this.inventory.transaction(async (tx) => {
-      const room = requireRecord(await tx.findRoom(roomId), 'Habitacion');
+      const room = requireRecord(await tx.findRoom(roomId), 'Habitación');
       const endsOn = input.endsOn ?? null;
       validateInterval(input.startsOn, endsOn);
       this.assertBlockStart(input.startsOn);
@@ -194,7 +194,7 @@ export class InventoryService {
       const endsOn = input.endsOn === undefined ? block.endsOn : input.endsOn;
       validateInterval(startsOn, endsOn);
       if (startsOn !== block.startsOn) this.assertBlockStart(startsOn);
-      const room = requireRecord(await tx.findRoom(block.roomId), 'Habitacion');
+      const room = requireRecord(await tx.findRoom(block.roomId), 'Habitación');
       const saved = await tx.saveBlock({ ...block, startsOn, endsOn });
       await this.assertCommitmentsFit(tx, room.roomTypeId);
       return saved;
@@ -211,7 +211,7 @@ export class InventoryService {
   // RF-065: runs on the data already changed by the transaction, so a rejection also rolls the change back.
   private async assertCommitmentsFit(tx: InventoryTransaction, roomTypeId: string): Promise<void> {
     if (!canAllocate(await tx.allocationOf(roomTypeId, this.calendar.now()))) {
-      throw new ConflictException('El cambio dejaria sin habitacion compatible a una reserva confirmada.');
+      throw new ConflictException('El cambio dejaría sin habitación compatible a una reserva confirmada.');
     }
   }
 
@@ -228,7 +228,7 @@ function requireRecord<T>(record: T | null, resource: string): T {
 }
 
 function validateCapacity(capacity: number, maxCapacity: number): void {
-  if (capacity > maxCapacity) throw new UnprocessableEntityException('La capacidad supera el maximo del tipo.');
+  if (capacity > maxCapacity) throw new UnprocessableEntityException('La capacidad supera el máximo del tipo.');
 }
 
 function validateInterval(startsOn: string, endsOn: string | null): void {

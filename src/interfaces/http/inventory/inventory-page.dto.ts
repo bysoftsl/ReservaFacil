@@ -27,7 +27,7 @@ export function readPage(query: InventoryPageDto, collection: Collection): Inven
     if (!/^[A-Za-z0-9_-]+$/.test(query.cursor)) throw new SyntaxError('Invalid base64url.');
     cursor = JSON.parse(Buffer.from(query.cursor, 'base64url').toString('utf8'));
   } catch (error: unknown) {
-    if (error instanceof SyntaxError) throw new BadRequestException('Cursor de inventario no valido.');
+    if (error instanceof SyntaxError) throw new BadRequestException('Cursor de inventario no válido.');
     throw error;
   }
   if (
@@ -38,7 +38,7 @@ export function readPage(query: InventoryPageDto, collection: Collection): Inven
     !('after' in cursor) ||
     !isResourceId(cursor.after)
   ) {
-    throw new BadRequestException('Cursor de inventario no valido para esta consulta.');
+    throw new BadRequestException('Cursor de inventario no válido para esta consulta.');
   }
   return { limit: query.limit, after: cursor.after };
 }
