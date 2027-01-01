@@ -5,6 +5,7 @@ import type { InventoryPageRequest } from '../../../application/ports/out/invent
 import type { PricingRuleData, PricingRulesPort } from '../../../application/ports/out/pricing-rules.port';
 import { normalizeRuleValue } from '../../../domain/pricing/stay-price';
 import type { PricingRuleMode } from '../../../domain/pricing/stay-price';
+import { withAudit } from './audit-change';
 import { PricingRuleEntity } from './entities/pricing-rule.entity';
 import { rejectDuplicates } from './reject-duplicates';
 
@@ -31,13 +32,13 @@ export class TypeOrmPricingRulesRepository implements PricingRulesPort {
   }
 
   create(data: Omit<PricingRuleData, 'id'>): Promise<PricingRuleData> {
-    return save(this.dataSource.manager, data);
+    return this.dataSource.transaction((manager) => withAudit(manager, () => save(manager, data)));
   }
 
   update(id: string, change: (current: PricingRuleData) => PricingRuleData): Promise<PricingRuleData | null> {
     return this.dataSource.transaction(async (manager) => {
       const row = await manager.findOne(PricingRuleEntity, { where: { id }, lock: { mode: 'pessimistic_write' } });
-      return row && save(manager, change(toRule(row)));
+      return row && withAudit(manager, () => save(manager, change(toRule(row))));
     });
   }
 }

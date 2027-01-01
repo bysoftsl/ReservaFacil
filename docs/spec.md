@@ -1232,6 +1232,14 @@ conservarse conforme a la política de retención que se defina.
 - **Retirar una solicitud (RF-039).** Ambos roles pueden retirar una solicitud «En espera»; queda «Retirada» y se conserva.
 - **Importe al confirmar desde la espera (RF-039, RF-046, RF-074).** Se usan las tarifas vigentes al confirmar; si falta alguna, se rechaza con `409` y la solicitud sigue en espera.
 - **Datos del huésped (RF-022).** Ambos roles pueden corregirlos mientras la reserva esté «Confirmada» o «En estancia».
+- **Auditoría (RF-055 a RF-062, RF-073).**
+  - Además de lo exigido, se auditan tarifas, impuestos y cargos, solicitudes de cambio, lista de espera y ausencias.
+  - Si no se puede guardar el evento, tampoco se guarda el cambio, se concede el acceso ni se entregan los datos del huésped.
+  - También se registran los intentos rechazados por permisos, conflictos o reglas; no las solicitudes mal formadas.
+  - Cada consulta individual de datos de huéspedes genera un evento; cada listado, uno solo con la cantidad de registros devueltos.
+  - Un acceso fallido guarda la cuenta solo si existe, nunca el nombre escrito.
+  - De una modificación se guardan los nombres de los campos, no sus valores. No se guarda la dirección IP.
+  - Consultar la auditoría no genera eventos. Los eventos no se eliminan automáticamente mientras PA-011 siga abierta.
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.

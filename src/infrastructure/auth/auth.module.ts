@@ -10,13 +10,14 @@ import { STAFF_CREDENTIALS_PORT } from '../../application/ports/out/staff-creden
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import { StaffAccountsService } from '../../application/use-cases/staff-accounts.service';
 import { StaffAccountsController } from '../../interfaces/http/staff/staff-accounts.controller';
+import { AuditedRolesGuard } from '../audit/audited-roles.guard';
 import { StaffUser } from '../persistence/typeorm/entities/staff-user.entity';
 import { TypeOrmStaffAccountsRepository } from '../persistence/typeorm/staff-accounts.repository';
 import { TypeOrmStaffCredentialsRepository } from '../persistence/typeorm/staff-credentials.repository';
 import { BcryptPasswordHasher } from '../security/bcrypt-password-hasher.adapter';
 import { JwtAccessTokenIssuer } from '../security/jwt-access-token-issuer.adapter';
 import { AuthController } from './auth.controller';
-import { JwtAuthGuard, RolesGuard } from './auth.guards';
+import { JwtAuthGuard } from './auth.guards';
 
 @Module({
   imports: [
@@ -34,7 +35,7 @@ import { JwtAuthGuard, RolesGuard } from './auth.guards';
   controllers: [AuthController, StaffAccountsController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: AuditedRolesGuard },
     LoginUseCase,
     StaffAccountsService,
     { provide: STAFF_ACCOUNTS_PORT, useClass: TypeOrmStaffAccountsRepository },

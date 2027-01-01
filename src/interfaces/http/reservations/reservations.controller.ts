@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 import { ReservationsService } from '../../../application/use-cases/reservations.service';
+import type { ReservationOutcome } from '../../../application/use-cases/reservations.service';
+import { Audited, AuditedList } from '../../../infrastructure/audit/audited.decorator';
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
@@ -14,6 +16,19 @@ export class ReservationsController {
   constructor(private readonly reservations: ReservationsService) {}
 
   @Post('reservas')
+  @Audited<ReservationOutcome>({
+    action: 'crear_reserva',
+    resource: 'reserva',
+    describe: (outcome) => [
+      outcome.confirmed
+        ? { action: 'crear_reserva', resourceType: 'reserva', resourceId: outcome.reservation.id }
+        : {
+            action: 'crear_solicitud_en_espera',
+            resourceType: 'solicitud_en_espera',
+            resourceId: outcome.request.id,
+          },
+    ],
+  })
   async create(
     @CurrentStaff() staff: AuthenticatedStaff,
     @Body() body: CreateReservationDto,
@@ -29,6 +44,7 @@ export class ReservationsController {
   }
 
   @Get('reservas')
+  @AuditedList('reserva')
   async list(@Query() query: ReservationListDto) {
     const collection = `reservations:${query.status ?? ''}`;
     const rows = await this.reservations.listReservations({ ...readPage(query, collection), status: query.status });
@@ -36,6 +52,7 @@ export class ReservationsController {
   }
 
   @Get('reservas/:id')
+  @Audited({ action: 'consultar_huesped', resource: 'reserva', query: true })
   async getReservation(@Param() { id }: IdParamsDto) {
     return toReservationResponse(await this.reservations.getReservation(id));
   }

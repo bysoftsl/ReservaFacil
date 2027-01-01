@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import type { DatabaseConfig } from './database-config';
+import { AuditEvent } from './entities/audit-event.entity';
 import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { Guest } from './entities/guest.entity';
 import { Notice } from './entities/notice.entity';
@@ -46,6 +47,7 @@ export function createDataSourceOptions(database: DatabaseConfig): DataSourceOpt
       ReservationPrice,
       ReservationPriceLine,
       PaymentMovement,
+      AuditEvent,
     ],
     // Compiled migrations next to this file; the TypeORM CLI and the application both run from dist.
     migrations: [join(__dirname, 'migrations', '*.js')],

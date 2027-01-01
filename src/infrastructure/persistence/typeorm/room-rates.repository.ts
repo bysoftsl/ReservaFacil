@@ -6,6 +6,7 @@ import type {
   RoomRatesPort,
   RoomRatesTransaction,
 } from '../../../application/ports/out/room-rates.port';
+import { withAudit } from './audit-change';
 import { RoomRate } from './entities/room-rate.entity';
 import { RoomType } from './entities/room-type.entity';
 import { rejectDuplicates } from './reject-duplicates';
@@ -24,12 +25,14 @@ export class TypeOrmRoomRatesRepository implements RoomRatesPort {
   }
 
   async updateAmount(id: string, amountUsd: string): Promise<void> {
-    await this.dataSource.manager.update(RoomRate, id, { amountUsd });
+    await this.dataSource.transaction((manager) =>
+      withAudit(manager, () => manager.update(RoomRate, id, { amountUsd })),
+    );
   }
 
   transaction<T>(operation: (rates: RoomRatesTransaction) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction('REPEATABLE READ', (manager) =>
-      operation({
+    return this.dataSource.transaction('REPEATABLE READ', (manager) => {
+      const rates: RoomRatesTransaction = {
         lockRoomType: (id) =>
           manager.findOne(RoomType, {
             select: { id: true, active: true },
@@ -37,15 +40,16 @@ export class TypeOrmRoomRatesRepository implements RoomRatesPort {
             lock: { mode: 'pessimistic_write' },
           }),
         list: (query) => listRates(manager, query),
-        create: async (rates) => {
+        create: async (nights) => {
           const rows = await rejectDuplicates(
-            manager.save(RoomRate, manager.create(RoomRate, rates)),
+            manager.save(RoomRate, manager.create(RoomRate, nights)),
             'Ya existe una tarifa para ese tipo y noche.',
           );
           return rows.map(toRate);
         },
-      }),
-    );
+      };
+      return withAudit(manager, () => operation(rates));
+    });
   }
 }
 

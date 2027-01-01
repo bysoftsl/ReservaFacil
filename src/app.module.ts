@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
+import { AuditInterceptor } from './infrastructure/audit/audit.interceptor';
+import { AuditModule } from './infrastructure/audit/audit.module';
 import { parseAuthConfig } from './infrastructure/auth/auth-config';
 import { AuthModule } from './infrastructure/auth/auth.module';
 import { AvailabilityModule } from './infrastructure/availability/availability.module';
@@ -50,6 +52,7 @@ import { RequestIdInterceptor } from './interfaces/http/request-id.interceptor';
           database: config.getOrThrow<string>('DB_NAME'),
         }),
     }),
+    AuditModule,
     AuthModule,
     InventoryModule,
     PricingModule,
@@ -60,6 +63,7 @@ import { RequestIdInterceptor } from './interfaces/http/request-id.interceptor';
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_INTERCEPTOR, useClass: RequestIdInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })
 export class AppModule {}
