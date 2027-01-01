@@ -7,6 +7,7 @@ export interface StaffCredentials {
   readonly role: StaffRole;
   readonly passwordHash: string;
   readonly active: boolean;
+  readonly sessionVersion: number;
 }
 
 export interface StaffCredentialsPort {

@@ -272,7 +272,7 @@ El check-in y el check-out actualizan el estado de la reserva y de su habitació
 - **RNF-003 — Rendimiento.** Con 10 usuarios simultáneos, al menos el 95 % de las consultas de disponibilidad deberá responder en 5 segundos o menos. La prueba documentará entorno, datos, carga, muestra y resultados; el procedimiento concreto queda pendiente.
 - **RNF-004 — Seguridad de comunicaciones.** Las comunicaciones de la API utilizadas para el acceso al sistema deberán estar protegidas mediante TLS.
 - **RNF-005 — Seguridad de credenciales.** Las contraseñas se almacenarán mediante un hash resistente a ataques de fuerza bruta; no se almacenarán en texto plano.
-- **RNF-006 — Seguridad de sesiones.** La API validará los JWT recibidos. Su duración, renovación y revocación, así como la recuperación de cuentas, quedan pendientes de definición.
+- **RNF-006 — Seguridad de sesiones.** La API validará los JWT recibidos. Su duración, su revocación y la recuperación de cuentas se definen en PA-010-resuelta.
 - **RNF-007 — Datos personales.** El acceso se limitará según los permisos y se minimizará la exposición de datos de huéspedes en respuestas, registros operativos y auditoría.
 - **RNF-008 — Observabilidad.** La API registrará errores y eventos operativos suficientes para diagnosticar fallos. Los registros operativos y de auditoría no incluirán contraseñas ni tokens. Se podrán identificar la fecha, la operación y el resultado; la herramienta y el destino de los registros quedan pendientes.
 - **RNF-009 — Métricas.** Se podrán medir la cantidad de solicitudes, errores y tiempos de respuesta de las consultas de disponibilidad. Los umbrales de alerta y su canal quedan pendientes.
@@ -334,6 +334,7 @@ Comprobar ambos `201` y sus `Location`, sin depender del orden de las respuestas
 | `404 Not Found` | Un recurso individual solicitado por identificador no existe. Una consulta de colección sin resultados devuelve `200`, no `404`. |
 | `409 Conflict` | La operación no puede completarse por el estado actual: por ejemplo, se agotó la disponibilidad al intentar confirmar desde la lista de espera, la habitación no está lista para el check-in o faltan tarifas aplicables o hay tarifas solapadas (RF-074). No sustituye los flujos acordados que registran una solicitud en espera. |
 | `422 Unprocessable Content` | La solicitud tiene una estructura y formatos válidos, pero infringe una regla de negocio, como indicar una salida anterior o igual a la entrada o solicitar más huéspedes que la capacidad máxima del tipo elegido. |
+| `503 Service Unavailable` | Solo en `/health`: la API no puede usar su base de datos. |
 | `500 Internal Server Error` | Fallo inesperado del servidor. La respuesta es genérica y se registra el incidente con el identificador de correlación. |
 
 Las respuestas exitosas con representación usan `application/json`.
@@ -1189,7 +1190,6 @@ conservarse conforme a la política de retención que se defina.
 ## 11. Preguntas abiertas
 
 - **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
-- **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
 - **PA-012.** ¿Qué proveedor, presupuesto, objetivo de disponibilidad, configuración de respaldos, umbrales y canales de alerta se utilizarán en producción?
 - **PA-013.** Las validaciones y esquemas por operación están en [openapi.json](./openapi.json). Quedan pendientes los procedimientos y entornos para probar rendimiento y recuperación.
@@ -1240,6 +1240,8 @@ conservarse conforme a la política de retención que se defina.
   - Un acceso fallido guarda la cuenta solo si existe, nunca el nombre escrito.
   - De una modificación se guardan los nombres de los campos, no sus valores. No se guarda la dirección IP.
   - Consultar la auditoría no genera eventos. Los eventos no se eliminan automáticamente mientras PA-011 siga abierta.
+- **PA-010-resuelta (RNF-006).** El token dura 8 horas, un turno, y no se renueva. Cambiar la contraseña, el rol o el estado de una cuenta cierra sus sesiones, y reactivarla no las recupera. Un Administrador restablece las contraseñas olvidadas.
+- **Operación (RNF-003, RNF-004, RNF-008 a RNF-011).** La API escribe una línea JSON por petición, sin datos personales. `/health` comprueba también la base de datos y se consulta cada minuto para medir la disponibilidad. TLS lo gestiona un proxy. Los procedimientos y resultados están en [operacion.md](./operacion.md).
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.

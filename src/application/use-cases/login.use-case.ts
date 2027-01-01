@@ -39,6 +39,7 @@ export class LoginUseCase {
     const { accessToken, expiresInSeconds } = await this.accessTokenIssuer.issue({
       subject: staff.id,
       role: staff.role,
+      sessionVersion: staff.sessionVersion,
     });
 
     await this.recordAccess('exitoso', staff.id);

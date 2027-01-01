@@ -52,6 +52,11 @@ const problemCategories: Readonly<Record<number, ProblemCategory>> = {
     title: 'Error interno del servidor',
     detail: 'Ocurrió un error inesperado. Inténtalo de nuevo más tarde.',
   },
+  503: {
+    slug: 'servicio-no-disponible',
+    title: 'Servicio no disponible',
+    detail: 'El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.',
+  },
 };
 
 export interface ProblemDetails {
@@ -63,6 +68,19 @@ export interface ProblemDetails {
   /** Only for invalid rates (RF-074). */
   readonly roomTypeId?: string;
   readonly rateProblems?: readonly RateProblem[];
+}
+
+/** The message of a database error can contain the values of the query, which may be guest data. */
+function describeError(exception: unknown): object {
+  if (!(exception instanceof Error)) return { error: typeof exception };
+  const { code } = ((exception as { driverError?: unknown }).driverError ?? exception) as { code?: unknown };
+  return {
+    error: exception.name,
+    ...(typeof code === 'string' && { code }),
+    ...(!('driverError' in exception) && { message: exception.message }),
+    stack: exception.stack?.split('\n').filter((line) => /^\s+at /.test(line)),
+    ...(exception.cause !== undefined && { cause: describeError(exception.cause) }),
+  };
 }
 
 @Catch()
@@ -79,10 +97,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (status >= 500) {
       // The client only gets a generic detail; the real cause stays in the log, correlated by the request id.
-      this.logger.error(
-        `Unhandled error ${status} (requestId=${requestId})`,
-        exception instanceof Error ? exception.stack : String(exception),
-      );
+      this.logger.error({ event: 'error', requestId, status, ...describeError(exception) });
     }
 
     if (httpAdapter.isHeadersSent(response)) {

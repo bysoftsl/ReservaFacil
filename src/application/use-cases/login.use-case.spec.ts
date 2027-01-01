@@ -5,7 +5,13 @@ import type { AuditPort } from '../ports/out/audit.port';
 import type { StaffCredentials, StaffCredentialsPort } from '../ports/out/staff-credentials.port';
 import { LoginUseCase } from './login.use-case';
 
-const admin: StaffCredentials = { id: '7', role: 'administrador', passwordHash: '$2b$10$stored', active: true };
+const admin: StaffCredentials = {
+  id: '7',
+  role: 'administrador',
+  passwordHash: '$2b$10$stored',
+  active: true,
+  sessionVersion: 3,
+};
 
 function createLogin(staff: StaffCredentials | null, passwordMatches: boolean) {
   const findByUsername = jest.fn<StaffCredentialsPort['findByUsername']>().mockResolvedValue(staff);
@@ -31,7 +37,7 @@ describe('LoginUseCase', () => {
     });
     expect(findByUsername).toHaveBeenCalledWith('admin');
     expect(verify).toHaveBeenCalledWith('admin123', admin.passwordHash);
-    expect(issue).toHaveBeenCalledWith({ subject: '7', role: 'administrador' });
+    expect(issue).toHaveBeenCalledWith({ subject: '7', role: 'administrador', sessionVersion: 3 });
   });
 
   it.each<{ name: string; staff: StaffCredentials | null; passwordMatches: boolean }>([

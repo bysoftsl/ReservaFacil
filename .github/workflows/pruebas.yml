@@ -1,0 +1,54 @@
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: solo-para-pruebas
+          MARIADB_DATABASE: reservafacil
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_TYPE: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: reservafacil
+      DB_USER: root
+      DB_PASSWORD: solo-para-pruebas
+      DB_DUMP_BIN: mariadb-dump
+      DB_CLIENT_BIN: mariadb
+      JWT_SECRET: solo-para-pruebas-con-mas-de-32-caracteres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Instalar el cliente de MariaDB
+        run: sudo apt-get update -q && sudo apt-get install -yq mariadb-client
+      - run: npm run build
+      - run: npx eslint .
+      - run: npx prettier --check src test scripts
+      - run: npm test
+      - run: node --test src/domain/stay-state-machine.test.mjs
+      - run: node --test "test/integration/*.test.mjs"
+      - run: npx playwright test

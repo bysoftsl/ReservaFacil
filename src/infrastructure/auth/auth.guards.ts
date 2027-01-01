@@ -50,9 +50,10 @@ export class JwtAuthGuard implements CanActivate {
 
     const staff = await this.staffUsers.findOne({
       where: { id: claims.sub },
-      select: { id: true, role: true, active: true },
+      select: { id: true, role: true, active: true, sessionVersion: true },
     });
-    if (!staff?.active || staff.role !== claims.role) return this.reject(context);
+    if (!staff?.active || staff.role !== claims.role || staff.sessionVersion !== claims.ver)
+      return this.reject(context);
 
     request.staff = { id: staff.id, role: staff.role };
     return true;

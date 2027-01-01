@@ -15,6 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
+import { QueryFailedError } from 'typeorm';
 import { ProblemDetailsFilter } from './problem-details.filter';
 import { RequestIdInterceptor } from './request-id.interceptor';
 
@@ -56,6 +57,12 @@ class ProbeController {
   @Get('boom')
   boom(): never {
     throw new Error('connection to db.internal:3306 refused for user root');
+  }
+
+  @Get('database-error')
+  databaseError(): never {
+    const cause = Object.assign(new Error("Data too long: 'Ana Vera'"), { code: 'ER_DATA_TOO_LONG' });
+    throw new QueryFailedError('INSERT INTO guest VALUES (?)', ['Ana Vera'], cause);
   }
 
   @Post('echo')
@@ -175,9 +182,27 @@ describe('HTTP error contract', () => {
       expect(body).not.toContain('db.internal');
       expect(logged).toHaveBeenCalledTimes(1);
       expect(logged).toHaveBeenCalledWith(
-        expect.stringContaining(`requestId=${requestId}`),
-        expect.stringContaining('db.internal:3306 refused'),
+        expect.objectContaining({
+          event: 'error',
+          requestId,
+          status: 500,
+          error: 'Error',
+          message: expect.stringContaining('db.internal:3306 refused'),
+          stack: expect.arrayContaining([expect.stringContaining('boom')]),
+        }),
       );
+    });
+
+    it('logs the code of a database error, but not its message, which can contain guest data', async () => {
+      const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      const response = await fetch(`${baseUrl}/database-error`);
+
+      expect(response.status).toBe(500);
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ error: 'QueryFailedError', code: 'ER_DATA_TOO_LONG' }),
+      );
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('Ana Vera');
     });
 
     it('maps malformed JSON to 400 and keeps the status of other HTTP-layer client errors', async () => {

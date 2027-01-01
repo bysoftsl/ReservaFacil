@@ -61,6 +61,7 @@ describe('POST /api/v1/auth/login', () => {
       role: 'administrador',
       passwordHash: await hash('admin123', 4),
       active: true,
+      sessionVersion: 3,
     });
     app = await NestFactory.create(AuthTestModule, { logger: false });
     configureHttpApp(app);
@@ -83,7 +84,7 @@ describe('POST /api/v1/auth/login', () => {
     const claims = await app
       .get(JwtService)
       .verifyAsync<{ sub: string; role: string; iat: number; exp: number }>(body.accessToken);
-    expect(claims).toMatchObject({ sub: '7', role: 'administrador' });
+    expect(claims).toMatchObject({ sub: '7', role: 'administrador', ver: 3 });
     expect(claims.exp - claims.iat).toBe(900);
   });
 

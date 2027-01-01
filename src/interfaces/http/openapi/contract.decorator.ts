@@ -10,7 +10,7 @@ export interface OperationContract {
   /** Schema of each successful status, or `null` when it has no body. */
   readonly returns: Readonly<Record<number, SchemaName | null>>;
   /** Besides the ones that any operation of its kind can answer. */
-  readonly errors?: readonly (403 | 404 | 409 | 422)[];
+  readonly errors?: readonly (403 | 404 | 409 | 422 | 503)[];
   /** Only when the body is not a validated class. */
   readonly body?: SchemaName;
 }

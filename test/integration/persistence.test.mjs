@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../../dist/app.module.js';
 import { AvailabilityGuard } from '../../dist/infrastructure/persistence/typeorm/entities/availability-guard.entity.js';
-import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
+import { startTestApi } from './support/test-api.mjs';
 
-// Needs the database from .env with the schema created by `npm run migration:run`.
 test('the migrated schema matches the TypeORM entities', async (t) => {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
-  t.after(() => app.close());
+  const { app } = await startTestApi(t, 'persistence');
   const dataSource = app.get(DataSource);
 
   const guards = await dataSource.getRepository(AvailabilityGuard).find();
@@ -19,6 +15,5 @@ test('the migrated schema matches the TypeORM entities', async (t) => {
   );
 
   // Selects every mapped column, so a missing or renamed column fails here.
-  const users = await dataSource.getRepository(StaffUser).find({ take: 1 });
-  assert.ok(Array.isArray(users));
+  for (const { target } of dataSource.entityMetadatas) await dataSource.getRepository(target).find({ take: 1 });
 });
