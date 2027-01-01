@@ -10,6 +10,7 @@ import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decor
 import { IdParamsDto, IsResourceId } from '../id.dto';
 import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { toBalanceResponse } from './reservation.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 const types: MovementType[] = ['anticipo', 'pago_parcial', 'pago_completo', 'reembolso'];
 const methods: PaymentMethod[] = ['efectivo', 'tarjeta', 'transferencia', 'otro'];
@@ -52,6 +53,11 @@ export class MovementsController {
 
   /** The service only lets administrators register refunds (RF-053). */
   @Post()
+  @Contract(
+    'Registra un pago o un reembolso ya realizado',
+    { 201: 'MovimientoCreado' },
+    { errors: [403, 409, 422], description: 'Solo un administrador puede registrar reembolsos.' },
+  )
   @Audited({
     action: (body) =>
       (body as { type?: unknown } | undefined)?.type === 'reembolso' ? 'registrar_reembolso' : 'registrar_pago',
@@ -75,6 +81,7 @@ export class MovementsController {
   }
 
   @Get()
+  @Contract('Lista los movimientos de una reserva y su saldo', { 200: 'PaginaMovimientos' })
   async list(@Param() { id }: IdParamsDto, @Query() query: InventoryPageDto) {
     const collection = `movements:${id}`;
     const { movements, balance } = await this.movements.list(id, readPage(query, collection));
@@ -85,6 +92,7 @@ export class MovementsController {
   }
 
   @Get(':movementId')
+  @Contract('Consulta un movimiento', { 200: 'Movimiento' })
   async get(@Param() { id, movementId }: MovementParamsDto) {
     return toMovementResponse(await this.movements.get(id, movementId));
   }

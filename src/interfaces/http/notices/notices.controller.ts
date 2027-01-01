@@ -5,6 +5,7 @@ import { NoticesService } from '../../../application/use-cases/notices.service';
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
 import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { IfPresent } from '../reservations/if-present';
+import { Contract } from '../openapi/contract.decorator';
 
 const noticeTypes: NoticeType[] = ['disponibilidad', 'salida_tardia', 'posible_ausencia'];
 const noticeStates: NoticeState[] = ['vigente', 'cerrado'];
@@ -26,6 +27,7 @@ export class NoticesController {
   constructor(private readonly notices: NoticesService) {}
 
   @Get()
+  @Contract('Lista los avisos', { 200: 'PaginaAvisos' })
   async list(@Query() query: NoticeListDto) {
     const { type, status } = query;
     const collection = `notices:${type ?? ''}:${status ?? ''}`;

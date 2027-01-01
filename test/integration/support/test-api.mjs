@@ -7,6 +7,8 @@ import { DataSource } from 'typeorm';
 import { StaffUser } from '../../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
 import ormconfig from '../../../dist/infrastructure/persistence/typeorm/ormconfig.js';
 import { configureHttpApp } from '../../../dist/interfaces/http/configure-http-app.js';
+import { setupApiDocs } from '../../../dist/interfaces/http/openapi/api-docs.js';
+import { assertContract } from './contract.mjs';
 
 /**
  * Starts the real API on a migrated database of its own, removed when the test ends. `source` is independent from the
@@ -47,6 +49,7 @@ export async function startTestApi(t, name) {
   const { AppModule } = await import('../../../dist/app.module.js');
   app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
   configureHttpApp(app);
+  setupApiDocs(app);
   await app.listen(0, '127.0.0.1');
   const baseUrl = `${await app.getUrl()}/api/v1`;
 
@@ -60,7 +63,9 @@ export async function startTestApi(t, name) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
-    return { status: response.status, headers: response.headers, body: text === '' ? undefined : JSON.parse(text) };
+    const { status, headers } = response;
+    assertContract({ method, path: `/api/v1${path}`, requestBody: body, status, headers, text });
+    return { status, headers, body: text === '' ? undefined : JSON.parse(text) };
   };
 
   const password = 'integration-password';

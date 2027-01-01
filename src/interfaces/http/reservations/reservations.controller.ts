@@ -9,6 +9,7 @@ import { IdParamsDto } from '../id.dto';
 import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { ReservationListDto } from './reservation-change.dto';
 import { CreateReservationDto, toReservationRequest, toReservationResponse } from './reservation.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 @Controller()
 @Roles('administrador', 'recepcionista')
@@ -16,6 +17,11 @@ export class ReservationsController {
   constructor(private readonly reservations: ReservationsService) {}
 
   @Post('reservas')
+  @Contract(
+    'Crea una reserva o, si no hay habitación, una solicitud en espera',
+    { 201: 'ReservaCreada' },
+    { errors: [404, 409, 422], description: 'Requiere `roomId` o `roomTypeId`, pero no ambos.' },
+  )
   @Audited<ReservationOutcome>({
     action: 'crear_reserva',
     resource: 'reserva',
@@ -44,6 +50,7 @@ export class ReservationsController {
   }
 
   @Get('reservas')
+  @Contract('Lista las reservas', { 200: 'PaginaReservas' })
   @AuditedList('reserva')
   async list(@Query() query: ReservationListDto) {
     const collection = `reservations:${query.status ?? ''}`;
@@ -52,6 +59,7 @@ export class ReservationsController {
   }
 
   @Get('reservas/:id')
+  @Contract('Consulta una reserva', { 200: 'Reserva' })
   @Audited({ action: 'consultar_huesped', resource: 'reserva', query: true })
   async getReservation(@Param() { id }: IdParamsDto) {
     return toReservationResponse(await this.reservations.getReservation(id));
@@ -59,6 +67,7 @@ export class ReservationsController {
 
   /** Every price accepted for the reservation; the last one is in force. */
   @Get('reservas/:id/importes')
+  @Contract('Lista los cálculos de importe de una reserva; el último es el vigente', { 200: 'PaginaImportes' })
   async listPrices(@Param() { id }: IdParamsDto, @Query() query: InventoryPageDto) {
     const collection = `prices:${id}`;
     const rows = await this.reservations.listPrices(id, readPage(query, collection));

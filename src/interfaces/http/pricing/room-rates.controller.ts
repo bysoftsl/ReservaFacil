@@ -14,6 +14,7 @@ import {
   toRateResponse,
   UpdateRoomRateDto,
 } from './room-rate.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 const AuditedRates = () =>
   Audited<RoomRateData[]>({
@@ -35,6 +36,7 @@ export class RoomRatesController {
   constructor(private readonly rates: RoomRatesService) {}
 
   @Get()
+  @Contract('Lista las tarifas de un tipo de habitación', { 200: 'PaginaTarifas' })
   @Roles('administrador', 'recepcionista')
   async list(@Query() query: RoomRateListDto) {
     const { roomTypeId, from, to, limit } = query;
@@ -43,12 +45,14 @@ export class RoomRatesController {
   }
 
   @Get(':id')
+  @Contract('Consulta una tarifa', { 200: 'Tarifa' })
   @Roles('administrador', 'recepcionista')
   async get(@Param() { id }: IdParamsDto) {
     return toRateResponse(await this.rates.get(id));
   }
 
   @Post()
+  @Contract('Crea la tarifa de una noche', { 201: 'Tarifa' }, { errors: [404, 409, 422] })
   @AuditedRates()
   async create(@Body() body: CreateRoomRateDto, @Res({ passthrough: true }) response: ServerResponse) {
     const rate = await this.rates.create(body);
@@ -57,6 +61,7 @@ export class RoomRatesController {
   }
 
   @Post('rango')
+  @Contract('Crea la tarifa de cada noche de un rango', { 201: 'TarifasCreadas' }, { errors: [404, 409, 422] })
   @AuditedRates()
   async createRange(@Body() body: CreateRoomRateRangeDto, @Res({ passthrough: true }) response: ServerResponse) {
     const rates = await this.rates.createRange(body);
@@ -66,6 +71,7 @@ export class RoomRatesController {
   }
 
   @Patch(':id')
+  @Contract('Modifica el importe de una tarifa', { 200: 'Tarifa' }, { errors: [422] })
   @Audited({ action: 'modificar_tarifa', resource: 'tarifa', fields: true })
   async update(@Param() { id }: IdParamsDto, @Body() { amountUsd }: UpdateRoomRateDto) {
     return toRateResponse(await this.rates.updateAmount(id, amountUsd));

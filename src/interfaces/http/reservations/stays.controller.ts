@@ -7,6 +7,7 @@ import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decor
 import { IdParamsDto } from '../id.dto';
 import { toBalanceResponse, toReservationResponse } from './reservation.dto';
 import { CheckInDto, CheckOutDto, toGuestChanges, UpdateGuestDto } from './stay.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 @Controller('reservas/:id')
 @Roles('administrador', 'recepcionista')
@@ -14,6 +15,7 @@ export class StaysController {
   constructor(private readonly stays: StaysService) {}
 
   @Post('check-in')
+  @Contract('Registra la entrada', { 200: 'Entrada' }, { errors: [409] })
   @Audited({ action: 'registrar_check_in', resource: 'reserva' })
   @HttpCode(200)
   async checkIn(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff, @Body() body: CheckInDto) {
@@ -21,6 +23,7 @@ export class StaysController {
   }
 
   @Post('check-out')
+  @Contract('Registra la salida', { 200: 'Salida' }, { errors: [409] })
   @Audited({ action: 'registrar_check_out', resource: 'reserva' })
   @HttpCode(200)
   async checkOut(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff, @Body() body: CheckOutDto) {
@@ -29,6 +32,7 @@ export class StaysController {
   }
 
   @Post('confirmar-ausencia')
+  @Contract('Confirma que el huésped no se presentó', { 200: 'Reserva' }, { errors: [409] })
   @Audited({ action: 'confirmar_ausencia', resource: 'reserva' })
   @HttpCode(200)
   async confirmNoShow(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {
@@ -36,6 +40,7 @@ export class StaysController {
   }
 
   @Patch('huesped')
+  @Contract('Corrige los datos del huésped', { 200: 'Reserva' }, { errors: [409] })
   @Audited({ action: 'corregir_huesped', resource: 'reserva', fields: true })
   async updateGuest(@Param() { id }: IdParamsDto, @Body() body: UpdateGuestDto) {
     return toReservationResponse(await this.stays.updateGuest(id, toGuestChanges(body)));

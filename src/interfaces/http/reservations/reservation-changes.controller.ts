@@ -16,6 +16,7 @@ import {
   UpdateReservationDto,
 } from './reservation-change.dto';
 import { toReservationResponse } from './reservation.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 @Controller()
 @Roles('administrador')
@@ -23,6 +24,7 @@ export class ReservationChangesController {
   constructor(private readonly changes: ReservationChangesService) {}
 
   @Put('reservas/:id/habitacion')
+  @Contract('Asigna una habitación a una reserva por tipo', { 200: 'Reserva' }, { errors: [409, 422] })
   @Audited({ action: 'asignar_habitacion', resource: 'reserva' })
   @Roles('administrador', 'recepcionista')
   async assignRoom(
@@ -34,6 +36,15 @@ export class ReservationChangesController {
   }
 
   @Patch('reservas/:id')
+  @Contract(
+    'Modifica una reserva o, si no hay disponibilidad, propone el cambio',
+    { 200: 'ResultadoCambio', 201: 'CambioPendiente' },
+    {
+      errors: [409, 422],
+      description:
+        'Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera.',
+    },
+  )
   @Audited({ action: 'modificar_reserva', resource: 'reserva', fields: true, describe: describeChange })
   @Roles('administrador', 'recepcionista')
   async modify(
@@ -51,6 +62,7 @@ export class ReservationChangesController {
   }
 
   @Post('reservas/:id/cancelar')
+  @Contract('Cancela una reserva confirmada', { 200: 'Reserva' }, { errors: [409] })
   @Audited({ action: 'cancelar_reserva', resource: 'reserva' })
   @HttpCode(200)
   async cancel(
@@ -62,6 +74,7 @@ export class ReservationChangesController {
   }
 
   @Get('solicitudes-de-cambio')
+  @Contract('Lista las solicitudes de cambio', { 200: 'PaginaSolicitudesDeCambio' })
   async list(@Query() query: ChangeRequestListDto) {
     const collection = `change-requests:${query.status ?? ''}`;
     const rows = await this.changes.listChangeRequests({ ...readPage(query, collection), status: query.status });
@@ -69,12 +82,18 @@ export class ReservationChangesController {
   }
 
   @Get('solicitudes-de-cambio/:id')
+  @Contract(
+    'Consulta una solicitud de cambio',
+    { 200: 'SolicitudDeCambio' },
+    { errors: [403], description: 'Un recepcionista solo puede ver las que ha creado.' },
+  )
   @Roles('administrador', 'recepcionista')
   get(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {
     return this.changes.getChangeRequest(staff, id);
   }
 
   @Post('solicitudes-de-cambio/:id/aprobar')
+  @Contract('Aprueba un cambio pendiente', { 200: 'ResultadoCambio' }, { errors: [409, 422] })
   @Audited<ChangeOutcome>({
     action: 'aprobar_cambio',
     resource: 'solicitud_de_cambio',
@@ -89,6 +108,7 @@ export class ReservationChangesController {
   }
 
   @Post('solicitudes-de-cambio/:id/rechazar')
+  @Contract('Rechaza un cambio pendiente', { 200: 'SolicitudDeCambio' }, { errors: [409] })
   @Audited({ action: 'rechazar_cambio', resource: 'solicitud_de_cambio' })
   @HttpCode(200)
   reject(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {

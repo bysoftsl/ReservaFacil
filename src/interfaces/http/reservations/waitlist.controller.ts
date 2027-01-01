@@ -10,6 +10,7 @@ import { IdParamsDto } from '../id.dto';
 import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { IfPresent } from './if-present';
 import { toReservationResponse } from './reservation.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 const waitlistStates: WaitlistState[] = ['en_espera', 'confirmada', 'vencida', 'retirada'];
 
@@ -25,6 +26,7 @@ export class WaitlistController {
   constructor(private readonly waitlist: WaitlistService) {}
 
   @Get()
+  @Contract('Lista las solicitudes en espera', { 200: 'PaginaSolicitudesEnEspera' })
   @AuditedList('solicitud_en_espera')
   async list(@Query() query: WaitlistListDto) {
     const collection = `waitlist:${query.status ?? ''}`;
@@ -33,12 +35,14 @@ export class WaitlistController {
   }
 
   @Get(':id')
+  @Contract('Consulta una solicitud en espera', { 200: 'SolicitudEnEspera' })
   @Audited({ action: 'consultar_huesped', resource: 'solicitud_en_espera', query: true })
   get(@Param() { id }: IdParamsDto) {
     return this.waitlist.get(id);
   }
 
   @Post(':id/confirmar')
+  @Contract('Convierte una solicitud en espera en una reserva', { 201: 'Reserva' }, { errors: [409] })
   @Audited<ReservationData>({
     action: 'confirmar_solicitud_en_espera',
     resource: 'solicitud_en_espera',
@@ -58,6 +62,7 @@ export class WaitlistController {
   }
 
   @Post(':id/retirar')
+  @Contract('Retira una solicitud en espera', { 200: 'SolicitudEnEspera' }, { errors: [409] })
   @Audited({ action: 'retirar_solicitud_en_espera', resource: 'solicitud_en_espera' })
   @HttpCode(200)
   withdraw(@Param() { id }: IdParamsDto) {
