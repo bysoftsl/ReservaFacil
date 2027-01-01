@@ -187,6 +187,21 @@ describe('InventoryService', () => {
         });
       }
     });
+
+    it('only lets an administrator put the room out of service and bring it back (PA-003)', async () => {
+      const { OutOfService, PendingCleaning, Ready } = RoomState;
+      await expectRejection(service.changeRoomState('10', 'recepcionista', OutOfService), 403);
+      store.rooms.set('10', { ...room, operationalState: OutOfService });
+      await expectRejection(service.changeRoomState('10', 'recepcionista', PendingCleaning), 403);
+      await expectRejection(service.changeRoomState('10', 'administrador', Ready), 409);
+      await expect(service.changeRoomState('10', 'administrador', PendingCleaning)).resolves.toMatchObject({
+        operationalState: PendingCleaning,
+      });
+      await expect(service.changeRoomState('10', 'administrador', OutOfService)).resolves.toEqual({
+        ...room,
+        operationalState: OutOfService,
+      });
+    });
   });
 
   describe('changes that could affect commitments (RF-065)', () => {

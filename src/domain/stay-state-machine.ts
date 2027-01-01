@@ -34,11 +34,12 @@ export type StayTransitionResult =
   | { ok: false; reason: 'role_not_allowed' | 'invalid_state_transition' | 'invalid_initial_state' };
 
 const housekeepingTransitions: Readonly<Record<RoomState, readonly RoomState[]>> = {
-  [RoomState.Ready]: [RoomState.PendingCleaning],
+  [RoomState.Ready]: [RoomState.PendingCleaning, RoomState.OutOfService],
   [RoomState.Occupied]: [],
-  [RoomState.PendingCleaning]: [RoomState.Cleaning],
-  [RoomState.Cleaning]: [RoomState.Ready, RoomState.PendingCleaning],
-  [RoomState.OutOfService]: [],
+  [RoomState.PendingCleaning]: [RoomState.Cleaning, RoomState.OutOfService],
+  [RoomState.Cleaning]: [RoomState.Ready, RoomState.PendingCleaning, RoomState.OutOfService],
+  // It has to be checked and cleaned before anybody uses it again.
+  [RoomState.OutOfService]: [RoomState.PendingCleaning],
 };
 
 const cleaningStates: readonly RoomState[] = [RoomState.PendingCleaning, RoomState.Cleaning];
@@ -59,6 +60,10 @@ export function planStayTransition(role: StaffRole, transition: StayTransition):
       return { ok: false, reason: 'invalid_initial_state' };
 
     case 'change-room-state':
+      // PA-003: only an administrator puts a room out of service or brings it back.
+      if (role !== 'administrador' && [transition.room, transition.target].includes(RoomState.OutOfService)) {
+        return { ok: false, reason: 'role_not_allowed' };
+      }
       if (housekeepingTransitions[transition.room].includes(transition.target)) {
         return { ok: true, changes: { room: transition.target } };
       }

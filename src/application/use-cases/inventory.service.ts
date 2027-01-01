@@ -1,4 +1,11 @@
-import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { canAllocate } from '../../domain/reservation/allocation';
 import { RoomState } from '../../domain/stay-state-machine';
 import type { StaffRole } from '../../domain/stay-state-machine';
@@ -150,7 +157,12 @@ export class InventoryService {
         room: room.operationalState,
         target,
       });
-      if (!result.ok) throw new ConflictException('La transicion de estado operativo no esta permitida.');
+      if (!result.ok) {
+        if (result.reason === 'role_not_allowed') {
+          throw new ForbiddenException('Solo un administrador puede poner o quitar el estado fuera de servicio.');
+        }
+        throw new ConflictException('La transicion de estado operativo no esta permitida.');
+      }
       if (result.changes.room === undefined) throw new Error('The room transition did not return a room state.');
       return tx.saveRoom({ ...room, operationalState: result.changes.room });
     });

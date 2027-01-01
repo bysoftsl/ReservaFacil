@@ -72,14 +72,12 @@ test('invalid check-in or check-out produces no state changes', () => {
   );
 });
 
-test('room updates cannot bypass check-in, check-out, cleaning or PA-003', () => {
+test('room updates cannot bypass check-in, check-out or cleaning', () => {
   for (const role of [administrator, receptionist]) {
     for (const [room, target] of [
       [RoomState.Ready, RoomState.Occupied],
       [RoomState.Occupied, RoomState.PendingCleaning],
       [RoomState.PendingCleaning, RoomState.Ready],
-      [RoomState.Ready, RoomState.OutOfService],
-      [RoomState.OutOfService, RoomState.PendingCleaning],
     ]) {
       assert.deepEqual(planStayTransition(role, { action: 'change-room-state', room, target }), invalidTransition);
     }
@@ -109,6 +107,24 @@ test('room updates cannot bypass check-in, check-out, cleaning or PA-003', () =>
     }),
     { ok: false, reason: 'invalid_initial_state' },
   );
+});
+
+test('only an administrator puts a room out of service, and it comes back pending cleaning (PA-003)', () => {
+  const change = (role, room, target) => planStayTransition(role, { action: 'change-room-state', room, target });
+  for (const room of [RoomState.Ready, RoomState.PendingCleaning, RoomState.Cleaning]) {
+    assert.deepEqual(change(administrator, room, RoomState.OutOfService), {
+      ok: true,
+      changes: { room: RoomState.OutOfService },
+    });
+    assert.deepEqual(change(receptionist, room, RoomState.OutOfService), forbidden);
+  }
+  assert.deepEqual(change(administrator, RoomState.Occupied, RoomState.OutOfService), invalidTransition);
+  assert.deepEqual(change(receptionist, RoomState.OutOfService, RoomState.PendingCleaning), forbidden);
+  assert.deepEqual(change(administrator, RoomState.OutOfService, RoomState.PendingCleaning), {
+    ok: true,
+    changes: { room: RoomState.PendingCleaning },
+  });
+  assert.deepEqual(change(administrator, RoomState.OutOfService, RoomState.Ready), invalidTransition);
 });
 
 test('only an administrator may cancel before check-in; a no-show must also precede check-in', () => {

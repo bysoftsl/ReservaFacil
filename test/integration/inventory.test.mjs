@@ -207,8 +207,6 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
       [RoomState.Ready, RoomState.Occupied],
       [RoomState.Occupied, RoomState.PendingCleaning],
       [RoomState.PendingCleaning, RoomState.Ready],
-      [RoomState.Ready, RoomState.OutOfService],
-      [RoomState.OutOfService, RoomState.PendingCleaning],
     ]) {
       await rooms.update(room.id, { operationalState: initial });
       for (const token of [adminToken, receptionToken]) {
@@ -218,6 +216,19 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
         assert.equal(response.status, 409);
         assert.equal((await rooms.findOneByOrFail({ id: room.id })).operationalState, initial);
       }
+    }
+    for (const [initial, target, token, status] of [
+      [RoomState.Ready, RoomState.OutOfService, receptionToken, 403],
+      [RoomState.Occupied, RoomState.OutOfService, receptionToken, 403],
+      [RoomState.OutOfService, RoomState.PendingCleaning, receptionToken, 403],
+      [RoomState.Occupied, RoomState.OutOfService, adminToken, 409],
+      [RoomState.OutOfService, RoomState.Ready, adminToken, 409],
+      [RoomState.OutOfService, RoomState.Cleaning, adminToken, 409],
+    ]) {
+      await rooms.update(room.id, { operationalState: initial });
+      const path = `/habitaciones/${room.id}/estado-operativo`;
+      assert.equal((await request('PATCH', path, token, { operationalState: target })).status, status);
+      assert.equal((await rooms.findOneByOrFail({ id: room.id })).operationalState, initial);
     }
     await rooms.update(room.id, { operationalState: RoomState.Ready });
     for (const operationalState of [RoomState.PendingCleaning, RoomState.Cleaning, RoomState.Ready]) {

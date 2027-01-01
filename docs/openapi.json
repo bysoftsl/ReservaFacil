@@ -1419,6 +1419,9 @@
           "401": {
             "$ref": "#/components/responses/Error401"
           },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
           "404": {
             "$ref": "#/components/responses/Error404"
           },
@@ -1430,7 +1433,7 @@
           }
         },
         "summary": "Cambia el estado operativo de una habitación",
-        "description": "Roles: administrador y recepcionista.",
+        "description": "Roles: administrador y recepcionista. Solo un administrador puede poner o quitar `fuera_de_servicio_o_mantenimiento`, que al quitarse pasa a `pendiente_de_limpieza`.",
         "security": [
           {
             "bearer": []

@@ -84,7 +84,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-012.** El administrador podrá desactivar una habitación.
 - **RF-013.** El personal autorizado podrá consultar el inventario de habitaciones y sus datos.
 - **RF-014.** Los estados operativos de una habitación son «Lista para ocupar», «Ocupada», «Pendiente de limpieza», «En limpieza» y «Fuera de servicio o mantenimiento». El personal autorizado podrá actualizarlos únicamente mediante las transiciones de RF-014-bis, sin eludir las restricciones sobre bloqueos.
-- **RF-014-bis.** La API permitirá solo las transiciones de habitación de la tabla de esta sección. Una habitación solo podrá pasar a «Ocupada» al registrar el check-in y dejar ese estado al registrar el check-out; se prohíbe pasar directamente de «Ocupada» o «Pendiente de limpieza» a «Lista para ocupar». Hasta resolver PA-003, ningún rol podrá establecer «Fuera de servicio o mantenimiento» al registrar una habitación ni transitar hacia o desde ese estado. Las transiciones prohibidas se rechazarán sin cambiar la habitación.
+- **RF-014-bis.** La API permitirá solo las transiciones de habitación de la tabla de esta sección. Una habitación solo podrá pasar a «Ocupada» al registrar el check-in y dejar ese estado al registrar el check-out; se prohíbe pasar directamente de «Ocupada» o «Pendiente de limpieza» a «Lista para ocupar». Solo el Administrador podrá poner o quitar «Fuera de servicio o mantenimiento», y ninguna habitación podrá registrarse en ese estado. Las transiciones prohibidas se rechazarán sin cambiar la habitación.
 - **RF-015.** El administrador podrá bloquear una habitación por un intervalo de fechas.
 - **RF-016.** El administrador podrá bloquear una habitación de forma indefinida hasta que sea habilitada.
 - **RF-017.** El administrador podrá desbloquear una habitación.
@@ -231,7 +231,7 @@ exclusiones indicados en otras secciones también se aplican.
 **Justificaciones y límites:**
 
 - **Acceso (RF-001 a RF-003).** Ambos roles pueden iniciar sesión antes de autenticarse. Los controles de autenticación y autorización los aplica la API; ningún rol puede omitirlos.
-- **Inventario y estancias (RF-007 a RF-017, RF-041 a RF-043).** El Administrador cambia el inventario y los bloqueos. Ambos roles pueden consultar el inventario y actualizar estados operativos ordinarios, incluso al registrar un check-out, sin eludir los permisos de bloqueo. PA-003 sigue abierta para mantenimiento y fuera de servicio. Los rechazos de check-in son validaciones, no permisos.
+- **Inventario y estancias (RF-007 a RF-017, RF-041 a RF-043).** El Administrador cambia el inventario y los bloqueos. Ambos roles pueden consultar el inventario y actualizar estados operativos ordinarios, incluso al registrar un check-out, sin eludir los permisos de bloqueo. Solo el Administrador pone o quita «Fuera de servicio o mantenimiento» (PA-003-resuelta). Los rechazos de check-in son validaciones, no permisos.
 - **Solicitudes y cancelaciones (RF-022, RF-023, RF-030 a RF-036).** Ambos roles pueden aportar datos del titular y presentar solicitudes dentro de los flujos autorizados. La API decide si una solicitud pasa a espera y conserva sus datos. El Recepcionista solicita un cambio sin disponibilidad; solo el Administrador aprueba esos cambios o cancela una reserva. Si el Administrador inicia ese cambio, usa el flujo directo.
 - **Avisos (RF-037 a RF-039, RF-068, RF-071 y RF-072).** Solo el sistema genera avisos. Ambos roles pueden consultarlos y atenderlos mediante las acciones autorizadas sobre la solicitud o reserva, como confirmar una solicitud en espera o confirmar una ausencia. Consultar un aviso no concede permiso para modificarlo ni para cancelar una reserva.
 - **Importes y movimientos (RF-044 a RF-054).** Cambiar tarifas, impuestos o cargos afecta los importes, por lo que se reserva al Administrador. La API calcula los importes; ambos roles pueden recibirlos en sus operaciones autorizadas, registrar pagos y consultar movimientos. Solo el Administrador registra reembolsos ya realizados por su impacto financiero; las reglas están en PA-008-resuelta.
@@ -250,6 +250,8 @@ Las tablas enumeran todas las transiciones permitidas. Un intento de transición
 | Pendiente de limpieza | En limpieza | Iniciar limpieza | Administrador o Recepcionista |
 | En limpieza | Pendiente de limpieza | Interrumpir limpieza | Administrador o Recepcionista |
 | En limpieza | Lista para ocupar | Completar limpieza | Administrador o Recepcionista |
+| Lista para ocupar, Pendiente de limpieza o En limpieza | Fuera de servicio o mantenimiento | Poner fuera de servicio | Administrador |
+| Fuera de servicio o mantenimiento | Pendiente de limpieza | Volver a poner en servicio | Administrador |
 | Lista para ocupar | Ocupada | Registrar check-in de la reserva asignada | Administrador o Recepcionista |
 | Ocupada | Pendiente de limpieza o En limpieza | Registrar check-out de la reserva asignada | Administrador o Recepcionista |
 
@@ -493,8 +495,30 @@ Característica: Inventario de habitaciones
       | Lista para ocupar                  | Ocupada                            | Recepcionista |
       | Ocupada                            | Pendiente de limpieza              | Administrador |
       | Pendiente de limpieza              | Lista para ocupar                  | Recepcionista |
-      | Lista para ocupar                  | Fuera de servicio o mantenimiento | Administrador |
-      | Fuera de servicio o mantenimiento  | Pendiente de limpieza              | Administrador |
+      | Ocupada                            | Fuera de servicio o mantenimiento  | Administrador |
+      | Fuera de servicio o mantenimiento  | Lista para ocupar                  | Administrador |
+
+  @CA-096 @RF-014-bis
+  Esquema del escenario: Poner y quitar fuera de servicio
+    Dado una habitación en estado «<origen>»
+    Cuando un Administrador cambia su estado a «<destino>»
+    Entonces la habitación queda en estado «<destino>»
+    Y el mismo cambio solicitado por un Recepcionista devuelve 403 sin modificarla
+
+    Ejemplos:
+      | origen                            | destino                           |
+      | Lista para ocupar                 | Fuera de servicio o mantenimiento |
+      | Pendiente de limpieza             | Fuera de servicio o mantenimiento |
+      | En limpieza                       | Fuera de servicio o mantenimiento |
+      | Fuera de servicio o mantenimiento | Pendiente de limpieza             |
+
+  @CA-097 @RF-014-bis
+  Escenario: Fuera de servicio sin afectar a reservas ni bloqueos
+    Dado una habitación «Fuera de servicio o mantenimiento» con una reserva confirmada
+    Cuando se intenta el check-in de esa reserva
+    Entonces la API devuelve 409 sin modificar la reserva ni la habitación
+    Y la habitación sigue ofreciéndose en fechas sin reservas ni bloqueos
+    Y crear o liberar un bloqueo no cambia su estado operativo
 
   @CA-095 @RF-014-bis
   Escenario: Alta de una habitación ocupada sin check-in
@@ -1189,7 +1213,6 @@ conservarse conforme a la política de retención que se defina.
 
 ## 11. Preguntas abiertas
 
-- **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
 - **PA-012.** ¿Qué proveedor, presupuesto, objetivo de disponibilidad, configuración de respaldos, umbrales y canales de alerta se utilizarán en producción?
 - **PA-013.** Las validaciones y esquemas por operación están en [openapi.json](./openapi.json). Quedan pendientes los procedimientos y entornos para probar rendimiento y recuperación.
@@ -1242,6 +1265,7 @@ conservarse conforme a la política de retención que se defina.
   - Consultar la auditoría no genera eventos. Los eventos no se eliminan automáticamente mientras PA-011 siga abierta.
 - **PA-010-resuelta (RNF-006).** El token dura 8 horas, un turno, y no se renueva. Cambiar la contraseña, el rol o el estado de una cuenta cierra sus sesiones, y reactivarla no las recupera. Un Administrador restablece las contraseñas olvidadas.
 - **Operación (RNF-003, RNF-004, RNF-008 a RNF-011).** La API escribe una línea JSON por petición, sin datos personales. `/health` comprueba también la base de datos y se consulta cada minuto para medir la disponibilidad. TLS lo gestiona un proxy. Los procedimientos y resultados están en [operacion.md](./operacion.md).
+- **PA-003-resuelta (RF-014, RF-014-bis).** Solo el Administrador pone o quita «Fuera de servicio o mantenimiento». Se puede poner desde cualquier estado menos «Ocupada», y al quitarlo la habitación pasa a «Pendiente de limpieza». El estado impide el check-in, pero no retira la habitación de la disponibilidad: para eso se usa un bloqueo con fechas. El estado y los bloqueos no se modifican entre sí.
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.
