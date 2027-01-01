@@ -33,6 +33,15 @@ import { listRates } from './room-rates.repository';
 
 const lock = { mode: 'pessimistic_write' } as const;
 
+const reservationFilters: Record<keyof Omit<ReservationQuery, 'limit' | 'text'>, string> = {
+  after: 'reservation.id > :after',
+  status: 'reservation.status = :status',
+  arrivalFrom: 'reservation.arrivalOn >= :arrivalFrom',
+  arrivalTo: 'reservation.arrivalOn <= :arrivalTo',
+  departureFrom: 'reservation.departureOn >= :departureFrom',
+  departureTo: 'reservation.departureOn <= :departureTo',
+};
+
 @Injectable()
 export class TypeOrmReservationsRepository implements ReservationsPort {
   constructor(private readonly dataSource: DataSource) {}
@@ -41,14 +50,25 @@ export class TypeOrmReservationsRepository implements ReservationsPort {
     return findReservation(this.dataSource.manager, id, false);
   }
 
-  async listReservations({ status, after, limit }: ReservationQuery): Promise<ReservationData[]> {
-    const rows = await this.dataSource.manager.find(Reservation, {
-      where: { ...(status ? { status } : {}), ...(after ? { id: MoreThan(after) } : {}) },
-      relations: { guest: true },
-      order: { id: 'ASC' },
-      take: limit + 1,
-    });
-    return rows.map(toReservation);
+  async listReservations({ limit, text, ...filters }: ReservationQuery): Promise<ReservationData[]> {
+    const query = this.dataSource.manager
+      .createQueryBuilder(Reservation, 'reservation')
+      .innerJoinAndSelect('reservation.guest', 'guest')
+      .orderBy('reservation.id', 'ASC')
+      .limit(limit + 1);
+    for (const [name, condition] of Object.entries(reservationFilters)) {
+      const value = filters[name as keyof typeof filters];
+      if (value !== undefined) query.andWhere(condition, { [name]: value });
+    }
+    const words = text?.trim().split(/\s+/) ?? [];
+    if (words.length > 0) query.leftJoin('reservation.room', 'room');
+    for (const [index, word] of words.entries()) {
+      query.andWhere(
+        `(guest.fullName LIKE :part${index} ESCAPE '!' OR guest.identityDocument LIKE :part${index} ESCAPE '!' OR room.number = :word${index})`,
+        { [`part${index}`]: `%${word.replace(/[!%_]/g, '!$&')}%`, [`word${index}`]: word },
+      );
+    }
+    return (await query.getMany()).map(toReservation);
   }
 
   movementTotals(reservationId: string): Promise<MovementTotals> {

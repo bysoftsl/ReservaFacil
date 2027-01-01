@@ -2,7 +2,7 @@
 
 ## 1. Resumen ejecutivo
 
-ReservaFácil será una API REST para el personal de un hotel boutique de 20 habitaciones en Guayaquil, Ecuador.
+ReservaFácil será una API REST, con una interfaz web, para el personal de un hotel boutique de 20 habitaciones en Guayaquil, Ecuador.
 Gestionará inventario, reservas, lista de espera, estancias y registro manual de pagos.
 El prototipo utilizará NestJS, TypeScript y MySQL y está destinado a una futura operación real.
 Los objetivos operativos y las obligaciones legales deben validarse antes de utilizarlo en el hotel.
@@ -25,6 +25,7 @@ Los objetivos operativos y las obligaciones legales deben validarse antes de uti
 - Tarifas por tipo y fecha, impuestos y cargos configurables, e importes en USD.
 - Registro manual de anticipos, pagos parciales, pagos completos y reembolsos.
 - Auditoría de las operaciones y consultas indicadas en los requisitos funcionales.
+- Interfaz web para el personal, adaptada a móvil y escritorio, que usa exclusivamente la API (RNF-015).
 
 ## 4. Out of Scope
 
@@ -33,7 +34,7 @@ Los objetivos operativos y las obligaciones legales deben validarse antes de uti
 | Integración con Booking.com u otras plataformas externas de reservas | El MVP operará con solicitudes gestionadas por el personal, sin sincronización con terceros. |
 | Cobro o devolución de dinero en línea | Solo se registrarán movimientos realizados fuera de la API; no se integrará una pasarela de pago. |
 | Acceso directo de huéspedes | Los usuarios previstos del MVP son exclusivamente empleados del hotel. |
-| Interfaz gráfica para empleados o huéspedes | El entregable acordado es la API; sus consumidores quedan fuera de esta especificación. |
+| Interfaz gráfica para huéspedes | Los usuarios previstos son exclusivamente empleados del hotel. La interfaz del personal sí forma parte del alcance (RNF-015). |
 | Notificaciones por correo, SMS u otros canales externos | Se acordaron avisos consultables mediante la API. |
 | Registro o seguimiento de incidencias de averías en la API | Las averías urgentes que afecten reservas confirmadas se gestionarán manualmente mediante el procedimiento del hotel. |
 | Emisión de comprobantes o facturación electrónica | No se acordó su implementación; registrar un pago no equivale a emitir un comprobante fiscal. |
@@ -59,6 +60,7 @@ Los objetivos operativos y las obligaciones legales deben validarse antes de uti
 | CU-007 | Configurar tarifas, impuestos y cargos; calcular importes y gestionar movimientos | Administrador para configuración y registro de reembolsos; ambos roles para los demás registros y consultas de movimientos; el sistema realiza los cálculos | RF-044–RF-054, RF-074 |
 | CU-008 | Registrar eventos de auditoría | Sistema, a partir de acciones del personal | RF-055–RF-062 |
 | CU-009 | Consultar eventos de auditoría | Administrador | RF-073 |
+| CU-010 | Localizar cuentas, bloqueos y reservas | Administrador para las cuentas; ambos roles para bloqueos y reservas | RF-075–RF-077 |
 
 ## 6. Requisitos funcionales
 
@@ -73,6 +75,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-004.** El administrador podrá crear cuentas de personal.
 - **RF-005.** El administrador podrá modificar cuentas de personal, incluido su rol.
 - **RF-006.** El administrador podrá desactivar cuentas de personal.
+- **RF-075.** Solo el administrador podrá listar las cuentas de personal, activas e inactivas, sin sus contraseñas.
 
 ### Inventario
 
@@ -88,6 +91,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-015.** El administrador podrá bloquear una habitación por un intervalo de fechas.
 - **RF-016.** El administrador podrá bloquear una habitación de forma indefinida hasta que sea habilitada.
 - **RF-017.** El administrador podrá desbloquear una habitación.
+- **RF-076.** El personal autorizado podrá listar los bloqueos, de todas las habitaciones o de una, y distinguir los vigentes de los cerrados. Un bloqueo está vigente si no se ha liberado ni ha terminado, aunque todavía no haya empezado.
 - **RF-065.** La API rechazará un bloqueo, una desactivación de habitación o tipo, o una reducción de capacidad si una habitación asignada a una reserva confirmada deja de estar disponible o de ser compatible durante las fechas reservadas, o si el cambio impide asignar una habitación compatible a cada reserva confirmada sin asignación durante toda su estancia. El rechazo dejará intactos el inventario y las reservas. Si el cambio se debe a una avería urgente, el personal gestionará la incidencia mediante el procedimiento del hotel; la API no cancelará ni trasladará reservas automáticamente.
 
 ### Disponibilidad y reservas
@@ -103,6 +107,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-026.** Al confirmar o asignar una reserva se tendrán en cuenta los bloqueos y las reservas confirmadas, incluidas las no asignadas, de modo que siga siendo posible asignar a cada reserva una habitación compatible durante toda su estancia.
 - **RF-027.** Las operaciones concurrentes de creación, modificación o asignación no podrán causar sobrerreservas.
 - **RF-028.** El personal autorizado podrá consultar las reservas registradas.
+- **RF-077.** El personal autorizado podrá filtrar las reservas por estado y por fechas de entrada y de salida, con los límites incluidos, y buscarlas por nombre o documento del huésped titular o por número de habitación. El texto buscado no formará parte de la dirección de la petición ni de la auditoría.
 - **RF-029.** El personal autorizado podrá modificar una reserva cuando la opción solicitada tenga disponibilidad.
 - **RF-030.** Una nueva solicitud válida sin disponibilidad para la opción solicitada se registrará en la lista de espera, sin confirmarse como reserva.
 - **RF-031.** Una solicitud en espera conservará los datos del huésped, las fechas, el tipo o habitación solicitada y la cantidad de huéspedes.
@@ -159,7 +164,7 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-062.** Cada evento de auditoría incluirá acción, fecha y hora y resultado, y, cuando sea posible, cuenta y recurso afectados.
 - **RF-073.** Solo el Administrador podrá consultar, en modo de solo lectura, los eventos de auditoría mediante la API. La API rechazará la consulta por un Recepcionista y no permitirá que ningún rol modifique ni elimine eventos. La respuesta minimizará los datos de huéspedes y no incluirá contraseñas ni tokens.
 
-### Matriz de permisos por rol (RF-001 a RF-062)
+### Matriz de permisos por rol (RF-001 a RF-062 y RF-075 a RF-077)
 
 ✅ El rol puede realizar la acción indicada si se cumplen sus precondiciones. ❌ El requisito no concede al rol una acción directa. En una regla automática, ❌ para ambos significa que la ejecuta la API y que se aplica a ambos roles cuando corresponda.
 
@@ -227,6 +232,9 @@ exclusiones indicados en otras secciones también se aplican.
 | RF-060 — Auditar accesos exitosos y fallidos | ❌ | ❌ |
 | RF-061 — Auditar consultas de datos de huéspedes | ❌ | ❌ |
 | RF-062 — Incluir campos mínimos de auditoría | ❌ | ❌ |
+| RF-075 — Listar cuentas | ✅ | ❌ |
+| RF-076 — Listar bloqueos | ✅ | ✅ |
+| RF-077 — Filtrar y buscar reservas | ✅ | ✅ |
 
 **Justificaciones y límites:**
 
@@ -284,6 +292,7 @@ El check-in y el check-out actualizan el estado de la reserva y de su habitació
 - **RNF-013 — Errores.** Las solicitudes inválidas, los accesos no autorizados y los conflictos deberán producir respuestas explícitas, sin presentarse como operaciones exitosas. Se aplicará el contrato de RNF-013-bis.
 - **RNF-013-bis — Contrato HTTP mínimo.** La API aplicará los estados HTTP, el formato de errores, la paginación, los formatos de fecha y la cabecera de correlación definidos a continuación.
 - **RNF-014 — Conservación.** Los plazos de conservación, eliminación y atención de derechos de los titulares se definirán por tipo de dato tras una revisión legal y operativa antes del uso real.
+- **RNF-015 — Interfaz web del personal.** La interfaz será minimalista, se adaptará a móvil y escritorio y mostrará a cada rol solo sus acciones. La API seguirá aplicando todos los permisos y reglas. La sesión terminará al cerrar la pestaña, al cerrar sesión o al caducar el JWT.
 
 ### Concurrencia de reservas (RF-027 y RNF-002)
 
@@ -428,6 +437,13 @@ Característica: Acceso y usuarios
     Dado una cuenta de personal activa y un administrador autenticado
     Cuando el administrador desactiva la cuenta
     Entonces la cuenta queda desactivada
+
+  @CA-098 @RF-075
+  Escenario: Listado de cuentas
+    Dado cuentas activas e inactivas
+    Cuando un administrador lista las cuentas
+    Entonces recibe todas con su usuario, rol y estado, sin contraseñas
+    Y la API devuelve 403 si las lista un recepcionista
 ```
 
 ### Inventario
@@ -543,6 +559,12 @@ Característica: Inventario de habitaciones
     Dado una habitación bloqueada y un administrador autenticado
     Cuando el administrador la desbloquea
     Entonces el bloqueo deja de impedir su disponibilidad
+
+  @CA-099 @RF-076
+  Escenario: Bloqueos vigentes de una habitación
+    Dado una habitación con un bloqueo en curso, uno futuro, uno terminado y uno liberado
+    Cuando el personal autorizado lista sus bloqueos vigentes
+    Entonces recibe solo el que está en curso y el futuro
 
   @CA-072 @RF-065
   Esquema del escenario: Cambio que compromete una reserva asignada
@@ -742,6 +764,19 @@ Característica: Disponibilidad y reservas
       | cambiar una reserva | 10     |
       | crear una reserva   | 9      |
       | cambiar una reserva | 9      |
+
+  @CA-100 @RF-077
+  Escenario: Reservas de unas fechas
+    Dado reservas con distintas fechas de entrada y de salida
+    Cuando el personal autorizado filtra por un intervalo de entrada o de salida
+    Entonces recibe solo las reservas de ese intervalo, incluidas las de sus límites
+
+  @CA-101 @RF-077
+  Escenario: Búsqueda de una reserva
+    Dado una reserva de «Lucía Andrade» con la habitación 101
+    Cuando el personal autorizado busca «andrade lucia», parte de su documento o «101»
+    Entonces recibe esa reserva
+    Y la auditoría registra la consulta sin el texto buscado
 ```
 
 ### Lista de espera y estancia
@@ -1220,6 +1255,8 @@ conservarse conforme a la política de retención que se defina.
 ### Decisiones resueltas
 
 - **Cuentas (RF-004, RF-005).** La contraseña tendrá un mínimo de 12 caracteres y un máximo de 72 bytes, el límite de bcrypt.
+- **Búsqueda de reservas (RF-077).** No distingue mayúsculas ni tildes. Cada palabra debe estar en el nombre o en el documento, o coincidir con el número completo de la habitación. Se envía con `POST` y cada página genera un evento de auditoría, como cualquier listado de huéspedes.
+- **Interfaz web (RNF-015).** Se desarrolla con React y TypeScript en `web/` y la sirve la misma aplicación que la API.
 - **Último administrador (RF-005, RF-006).** Siempre quedará al menos un Administrador activo: desactivar al último o quitarle el rol devuelve `409`.
 - **Tarifas (RF-044, RF-045).** Se definen por noche o por un rango `[inicio, fin)` de hasta 366 noches, que se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa. El importe es mayor que cero. No se crean ni modifican tarifas de noches pasadas, según la fecha del hotel, ni se crean para tipos desactivados. Ambos roles pueden consultarlas; solo el Administrador las escribe.
 - **Disponibilidad (RF-018).** El tipo es opcional. La respuesta muestra, por tipo, las habitaciones libres, cuántas reservas más se pueden aceptar y el importe base; si falta una tarifa, indica las noches sin precio. Se rechazan con `422` las entradas pasadas y las estancias de más de 90 noches.

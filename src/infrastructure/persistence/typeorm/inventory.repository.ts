@@ -8,6 +8,7 @@ import type {
   InventoryTransaction,
   InventoryWrite,
   RoomBlockData,
+  RoomBlockQuery,
   RoomData,
   RoomTypeData,
 } from '../../../application/ports/out/inventory.port';
@@ -59,6 +60,22 @@ class InventoryStore implements InventoryTransaction {
       .take(limit + 1);
     if (after) query.where('room.id > :after', { after });
     return (await query.getMany()).map(toRoom);
+  }
+
+  async listBlocks({ limit, after, roomId, status }: RoomBlockQuery, today: string): Promise<RoomBlockData[]> {
+    const query = this.manager
+      .createQueryBuilder(RoomBlock, 'block')
+      .orderBy('block.id', 'ASC')
+      .take(limit + 1);
+    if (after) query.andWhere('block.id > :after', { after });
+    if (roomId) query.andWhere('block.roomId = :roomId', { roomId });
+    // The end is not part of the block, so one that ends today has finished.
+    if (status === 'vigente') {
+      query.andWhere('block.releasedAt IS NULL AND (block.endsOn IS NULL OR block.endsOn > :today)', { today });
+    } else if (status === 'cerrado') {
+      query.andWhere('(block.releasedAt IS NOT NULL OR block.endsOn <= :today)', { today });
+    }
+    return (await query.getMany()).map(toBlock);
   }
 
   async roomsWithType(roomTypeId: string): Promise<RoomData[]> {

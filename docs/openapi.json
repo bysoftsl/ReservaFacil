@@ -269,6 +269,165 @@
         }
       }
     },
+    "/api/v1/usuarios": {
+      "get": {
+        "operationId": "StaffAccounts.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las cuentas",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaUsuarios"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las cuentas",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "StaffAccounts.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "username": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "password": {
+                    "maxLength": 72,
+                    "description": "Máximo 72 bytes en UTF-8.",
+                    "minLength": 12,
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "administrador",
+                      "recepcionista"
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "password",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea una cuenta",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea una cuenta",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/usuarios/{id}": {
       "get": {
         "operationId": "StaffAccounts.get",
@@ -416,99 +575,6 @@
           }
         },
         "summary": "Modifica una cuenta",
-        "description": "Roles: administrador.",
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/usuarios": {
-      "post": {
-        "operationId": "StaffAccounts.create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "username": {
-                    "maxLength": 100,
-                    "pattern": "\\S",
-                    "type": "string"
-                  },
-                  "password": {
-                    "maxLength": 72,
-                    "description": "Máximo 72 bytes en UTF-8.",
-                    "minLength": 12,
-                    "type": "string"
-                  },
-                  "role": {
-                    "type": "string",
-                    "enum": [
-                      "administrador",
-                      "recepcionista"
-                    ]
-                  }
-                },
-                "required": [
-                  "username",
-                  "password",
-                  "role"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Crea una cuenta",
-            "headers": {
-              "X-Request-Id": {
-                "description": "Identificador de la solicitud, generado por la API.",
-                "required": true,
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              },
-              "Location": {
-                "description": "Recurso creado.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Usuario"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          }
-        },
-        "summary": "Crea una cuenta",
         "description": "Roles: administrador.",
         "security": [
           {
@@ -1536,6 +1602,92 @@
         },
         "summary": "Bloquea una habitación",
         "description": "Roles: administrador. Sin `endsOn`, el bloqueo no tiene fecha de fin.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bloqueos": {
+      "get": {
+        "operationId": "RoomBlocks.list",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vigente",
+                "cerrado"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los bloqueos",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaBloqueos"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los bloqueos",
+        "description": "Roles: administrador y recepcionista. `vigente` incluye los que aún no han empezado; `cerrado`, los liberados y los terminados. Sin `status`, todos.",
         "security": [
           {
             "bearer": []
@@ -2749,6 +2901,46 @@
             }
           },
           {
+            "name": "arrivalFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "arrivalTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "departureFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "departureTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -2801,7 +2993,112 @@
           }
         },
         "summary": "Lista las reservas",
-        "description": "Roles: administrador y recepcionista.",
+        "description": "Roles: administrador y recepcionista. Los límites de fechas se incluyen.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/busquedas": {
+      "post": {
+        "operationId": "Reservations.search",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "limit": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer",
+                    "default": 25
+                  },
+                  "cursor": {
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "confirmada",
+                      "en_estancia",
+                      "finalizada",
+                      "no_se_presento",
+                      "cancelada"
+                    ]
+                  },
+                  "arrivalFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "arrivalTo": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "departureFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "departureTo": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Busca reservas por huésped o habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaReservas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Busca reservas por huésped o habitación",
+        "description": "Roles: administrador y recepcionista. Cada palabra de `text` debe estar en el nombre o el documento del titular, o ser el número de la habitación. Los límites de fechas se incluyen.",
         "security": [
           {
             "bearer": []
@@ -4620,6 +4917,29 @@
           "active"
         ]
       },
+      "PaginaUsuarios": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Usuario"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
       "TipoHabitacion": {
         "type": "object",
         "additionalProperties": false,
@@ -4793,6 +5113,29 @@
           "startsOn",
           "endsOn",
           "releasedAt"
+        ]
+      },
+      "PaginaBloqueos": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bloqueo"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       },
       "Disponibilidad": {

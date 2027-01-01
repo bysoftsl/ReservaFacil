@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { MoreThan } from 'typeorm';
 import type { Repository } from 'typeorm';
+import type { InventoryPageRequest } from '../../../application/ports/out/inventory.port';
 import type {
   StaffAccount,
   StaffAccountChanges,
@@ -15,6 +17,15 @@ import { rejectDuplicates } from './reject-duplicates';
 @Injectable()
 export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
   constructor(@InjectRepository(StaffUser) private readonly staffUsers: Repository<StaffUser>) {}
+
+  list({ limit, after }: InventoryPageRequest): Promise<StaffAccount[]> {
+    return this.staffUsers.find({
+      select: accountColumns,
+      where: after ? { id: MoreThan(after) } : {},
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+  }
 
   find(id: string): Promise<StaffAccount | null> {
     return findAccount(this.staffUsers, id);
@@ -64,8 +75,11 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
   }
 }
 
+// Never the password hash.
+const accountColumns = { id: true, username: true, role: true, active: true } as const;
+
 function findAccount(staffUsers: Repository<StaffUser>, id: string): Promise<StaffAccount | null> {
-  return staffUsers.findOne({ select: { id: true, username: true, role: true, active: true }, where: { id } });
+  return staffUsers.findOne({ select: accountColumns, where: { id } });
 }
 
 const DUPLICATE_USERNAME = 'Ya existe una cuenta con ese nombre de usuario.';

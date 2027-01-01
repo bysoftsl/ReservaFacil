@@ -49,6 +49,29 @@ export class ReservationListDto extends InventoryPageDto {
   @IfPresent()
   @IsIn(Object.values(ReservationState))
   status?: ReservationState;
+
+  @IfPresent()
+  @IsCalendarDate()
+  arrivalFrom?: string;
+
+  @IfPresent()
+  @IsCalendarDate()
+  arrivalTo?: string;
+
+  @IfPresent()
+  @IsCalendarDate()
+  departureFrom?: string;
+
+  @IfPresent()
+  @IsCalendarDate()
+  departureTo?: string;
+}
+
+export class ReservationSearchDto extends ReservationListDto {
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(100)
+  text!: string;
 }
 
 const changeRequestStates: ChangeRequestState[] = ['pendiente', 'aprobada', 'rechazada', 'anulada'];

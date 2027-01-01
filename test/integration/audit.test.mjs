@@ -116,6 +116,7 @@ test('functional audit (task 15)', { timeout: 60000 }, async (t) => {
           if (method === undefined || method === GET) continue;
           writes += 1;
           const definition = Reflect.getMetadata(AUDITED, handler);
+          if (name === 'search' && definition?.query) continue; // A reading with a body (RF-077).
           if (definition === undefined || definition.query) missing.push(`${metatype.name}.${name}`);
         }
       }
@@ -300,6 +301,11 @@ test('functional audit (task 15)', { timeout: 60000 }, async (t) => {
     ]);
     assert.equal(list.body.items.length, 2);
     assert.equal(list.recorded[0].recordCount, 2);
+    const search = await expectEvents('POST', '/reservas/busquedas', reception, { text: 'zenobia', limit: 1 }, 200, [
+      ['listar_huespedes', 'reserva', null],
+    ]);
+    assert.equal(search.recorded[0].recordCount, 1);
+    assert.doesNotMatch(JSON.stringify(search.recorded), /zenobia/i);
     const waiting = await wait('15', '16');
     await expectEvents('GET', `/solicitudes-en-espera/${waiting}`, reception, undefined, 200, [
       ['consultar_huesped', 'solicitud_en_espera', waiting],
@@ -319,6 +325,8 @@ test('functional audit (task 15)', { timeout: 60000 }, async (t) => {
       `/habitaciones/${room.id}`,
       `/tarifas?roomTypeId=${type.id}`,
       `/usuarios/${accounts.admin}`,
+      '/usuarios',
+      '/bloqueos',
       '/disponibilidad?arrival=2090-05-20&departure=2090-05-21&guests=1',
     ]) {
       const { response, recorded } = await audited('GET', path, admin);
