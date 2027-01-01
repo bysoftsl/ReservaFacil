@@ -106,7 +106,8 @@ function ReservationDetails({
       )}
       {confirmed && arrival === now.date && room !== undefined && !ready && (
         <p className="note warn">
-          La habitación {room.number} no está lista. Debe estarlo antes de registrar la entrada.
+          La habitación {room.number} no está lista. Debe estarlo antes de registrar la entrada.{' '}
+          <a href={`#/habitaciones/${room.id}`}>Ver habitación</a>
         </p>
       )}
       {(confirmed || inStay) && (
