@@ -43,7 +43,7 @@ export class MovementsService {
     const cents = toCents(movement.amountUsd);
     if (cents === 0n) throw new UnprocessableEntityException('El importe debe ser mayor que cero.');
     if (method === 'tarjeta' && [reference, reason].some((text) => text !== null && hasCardNumber(text))) {
-      throw new UnprocessableEntityException('No se pueden guardar numeros de tarjeta.');
+      throw new UnprocessableEntityException('No se pueden guardar números de tarjeta.');
     }
     const amountUsd = fromCents(cents);
 

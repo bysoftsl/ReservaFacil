@@ -20,19 +20,19 @@ export async function resolveRoom(
   let resolved: Pick<StayOption, 'roomTypeId' | 'roomId'>;
   if ('roomId' in requested) {
     const room = await tx.findRoom(requested.roomId);
-    if (room === null) throw new NotFoundException('Habitacion no encontrada.');
-    if (!room.active) throw new ConflictException('La habitacion esta desactivada.');
+    if (room === null) throw new NotFoundException('Habitación no encontrada.');
+    if (!room.active) throw new ConflictException('La habitación está desactivada.');
     capacity = room.capacity;
     resolved = { roomTypeId: room.roomTypeId, roomId: room.id };
   } else {
     const type = await tx.findRoomType(requested.roomTypeId);
-    if (type === null) throw new NotFoundException('Tipo de habitacion no encontrado.');
-    if (!type.active) throw new ConflictException('El tipo de habitacion esta desactivado.');
+    if (type === null) throw new NotFoundException('Tipo de habitación no encontrado.');
+    if (!type.active) throw new ConflictException('El tipo de habitación está desactivado.');
     capacity = type.maxCapacity;
     resolved = { roomTypeId: type.id, roomId: null };
   }
   if (guests > capacity) {
-    throw new UnprocessableEntityException('La cantidad de huespedes supera la capacidad de la opcion solicitada.');
+    throw new UnprocessableEntityException('La cantidad de huéspedes supera la capacidad de la opción solicitada.');
   }
   return resolved;
 }

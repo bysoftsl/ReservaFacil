@@ -797,6 +797,44 @@ Característica: Disponibilidad y reservas
     Y la auditoría registra la consulta sin el texto buscado
 ```
 
+### Interfaz web
+
+```gherkin
+# language: es
+Característica: Interfaz web del personal
+
+  @CA-104 @RNF-015
+  Escenario: Fin de la sesión
+    Dado un empleado con la sesión iniciada en una pestaña
+    Cuando la cierra, cierra la sesión o la API deja de aceptarla
+    Entonces debe iniciar sesión de nuevo y el navegador no conserva el token
+
+  @CA-105 @RNF-015
+  Escenario: Estancia completa desde un teléfono
+    Dado un recepcionista con una pantalla de 360 píxeles de ancho
+    Cuando crea una reserva, registra un pago, la entrada y la salida
+    Entonces la API guarda una sola vez cada operación y ninguna pantalla se desborda a lo ancho
+
+  @CA-106 @RNF-015 @RF-030
+  Escenario: Solicitud sin habitación
+    Dado unas fechas sin disponibilidad
+    Cuando el personal guarda la solicitud
+    Entonces la interfaz indica que está en espera y que todavía no es una reserva
+
+  @CA-107 @RNF-015 @RF-032 @RF-035
+  Escenario: Cambio que cancelaría la reserva
+    Dado un cambio sin disponibilidad
+    Cuando lo realiza el administrador
+    Entonces la interfaz pide confirmación y no cambia nada si no la da
+    Y si lo realiza un recepcionista, informa de que espera aprobación
+
+  @CA-108 @RNF-015 @RF-077
+  Escenario: Búsqueda sin exponer datos
+    Dado una reserva de un huésped
+    Cuando el personal la busca por su nombre
+    Entonces la encuentra y el nombre no aparece en la dirección de ninguna petición
+```
+
 ### Lista de espera y estancia
 
 ```gherkin

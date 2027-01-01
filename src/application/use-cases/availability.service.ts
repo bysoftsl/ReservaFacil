@@ -39,9 +39,9 @@ export class AvailabilityService {
     validateStayDates(arrival, departure, now.date);
     if (roomTypeId !== undefined) {
       const type = await this.availability.findRoomType(roomTypeId);
-      if (type === null) throw new NotFoundException('Tipo de habitacion no encontrado.');
+      if (type === null) throw new NotFoundException('Tipo de habitación no encontrado.');
       if (guests > type.maxCapacity) {
-        throw new UnprocessableEntityException('La cantidad de huespedes supera la capacidad del tipo.');
+        throw new UnprocessableEntityException('La cantidad de huéspedes supera la capacidad del tipo.');
       }
     }
 

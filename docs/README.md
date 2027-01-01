@@ -1,10 +1,10 @@
 # ReservaFácil
 
-API REST para gestionar el inventario de habitaciones de un hotel boutique.
+API REST e interfaz web para gestionar el inventario de habitaciones de un hotel boutique.
 
 ## Estado del proyecto
 
-🚧 Las 17 tareas del plan están implementadas. Antes de usarla con datos reales faltan las decisiones y comprobaciones de la [guía de operación](./operacion.md).
+🚧 Están implementadas las tareas 1 a 19 del plan. Faltan las pantallas de habitaciones y lista de espera (Tarea 20) y de administración (Tarea 21), que de momento se usan por la API. Antes de usarla con datos reales faltan las decisiones y comprobaciones de la [guía de operación](./operacion.md).
 
 ## Arranque local
 
@@ -17,6 +17,8 @@ npm run build
 npm run migration:run
 npm start
 ```
+
+La interfaz se abre en `http://localhost:3000/`.
 
 `GET http://localhost:3000/health` devuelve `200` con `{"status":"ok"}`, o `503` si la base no responde; es la única ruta fuera del prefijo `/api/v1`. `PORT` permite cambiar el puerto. El archivo `.env` es local y no se versiona; las variables `DB_*` y `JWT_SECRET` (mínimo 32 caracteres) son obligatorias y la aplicación no arranca sin una base accesible. `JWT_EXPIRES_IN` (por defecto `8h`) fija la duración del token.
 
@@ -205,7 +207,7 @@ Con la aplicación en marcha, la documentación interactiva está en `http://loc
 | Comando | Qué hace |
 | --- | --- |
 | `npm run openapi` | Regenera [openapi.json](./openapi.json), sin conectarse a la base |
-| `npm run test:e2e` | Arranca la API en otro proceso con una base temporal y ejecuta los recorridos de Playwright, sin navegador |
+| `npm run test:e2e` | Arranca la API en otro proceso con una base temporal y ejecuta los recorridos de Playwright. Usa el navegador ya instalado: Edge en Windows y Chrome en los demás sistemas |
 
 - Las rutas y las entradas del contrato se obtienen del código y de sus validaciones. Las respuestas se describen en [schemas.ts](../src/interfaces/http/openapi/schemas.ts).
 - Toda operación nueva debe declarar [`@Contract`](../src/interfaces/http/openapi/contract.decorator.ts); sin él no se puede generar el contrato. Después hay que ejecutar `npm run openapi` y guardar el archivo.
@@ -218,9 +220,26 @@ Ejecuta antes `npm run migration:run`; las sesiones abiertas dejan de valer y ha
 
 GitHub ejecuta todas las pruebas en cada PR, salvo la de rendimiento: [pruebas.yml](../.github/workflows/pruebas.yml).
 
+## Interfaz web — Tarea 19
+
+Está en [web/](../web) y la sirve la misma aplicación, así que solo hay un despliegue. Incluye Acceso, Hoy, Reservas, Nueva y Cuenta.
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run build` | Compila la API y la interfaz (`dist/web`) |
+| `npm run build:web` | Compila solo la interfaz |
+| `npm run dev:web` | Sirve la interfaz en `http://localhost:5173` y la actualiza al guardar; necesita la API en el puerto 3000 |
+| `node --test web/src/format.test.mjs` | Prueba las fechas y los importes |
+
+- Los tipos de las respuestas se generan de `openapi.json` al compilar. No se editan ni se versionan.
+- Ocultar un botón no es un permiso: la API comprueba siempre el rol y las reglas.
+- La sesión se guarda en la pestaña y termina al cerrarla. Las respuestas de la API no se guardan en la caché del navegador.
+- Las fechas y las horas son las del hotel, aunque el dispositivo tenga otra zona horaria.
+
 ## Stack objetivo
 
 - Node.js + NestJS
+- React + Vite
 - MySQL
 - Jest (unit) + Playwright (E2E)
 

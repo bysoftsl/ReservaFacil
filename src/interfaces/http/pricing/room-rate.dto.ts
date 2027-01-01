@@ -67,7 +67,7 @@ export function readAfter(query: RoomRateListDto): string | undefined {
   const prefix = cursorPrefix(query);
   const after = cursor.slice(prefix.length);
   if (!cursor.startsWith(prefix) || !/^\d{4}-\d{2}-\d{2}$/.test(after) || Number.isNaN(Date.parse(after))) {
-    throw new BadRequestException('Cursor de tarifas no valido para esta consulta.');
+    throw new BadRequestException('Cursor de tarifas no válido para esta consulta.');
   }
   return after;
 }

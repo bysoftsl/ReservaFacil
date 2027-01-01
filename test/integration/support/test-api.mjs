@@ -8,6 +8,7 @@ import { StaffUser } from '../../../dist/infrastructure/persistence/typeorm/enti
 import ormconfig from '../../../dist/infrastructure/persistence/typeorm/ormconfig.js';
 import { configureHttpApp } from '../../../dist/interfaces/http/configure-http-app.js';
 import { setupApiDocs } from '../../../dist/interfaces/http/openapi/api-docs.js';
+import { serveWebApp } from '../../../dist/interfaces/http/web/web-app.js';
 import { assertContract } from './contract.mjs';
 
 /**
@@ -48,6 +49,7 @@ export async function startTestApi(t, name) {
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   const { AppModule } = await import('../../../dist/app.module.js');
   app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  serveWebApp(app);
   configureHttpApp(app);
   setupApiDocs(app);
   await app.listen(0, '127.0.0.1');

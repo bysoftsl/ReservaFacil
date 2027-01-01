@@ -92,7 +92,7 @@ class InventoryStore implements InventoryTransaction {
     return toRoomType(
       await rejectDuplicates(
         this.manager.save(RoomType, this.manager.create(RoomType, data)),
-        'Ya existe un tipo de habitacion con ese nombre.',
+        'Ya existe un tipo de habitación con ese nombre.',
       ),
     );
   }
@@ -101,7 +101,7 @@ class InventoryStore implements InventoryTransaction {
     return toRoom(
       await rejectDuplicates(
         this.manager.save(Room, this.manager.create(Room, data)),
-        'Ya existe una habitacion con ese numero.',
+        'Ya existe una habitación con ese número.',
       ),
     );
   }

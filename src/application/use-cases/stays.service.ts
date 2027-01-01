@@ -49,14 +49,14 @@ export class StaysService {
         throw new ConflictException('La entrada es desde las 15:00; antes hay que autorizarla como anticipada.');
       }
       const room = await assignedRoom(tx, reservation);
-      if (room === null) throw new ConflictException('La reserva no tiene una habitacion asignada.');
+      if (room === null) throw new ConflictException('La reserva no tiene una habitación asignada.');
 
       const result = this.transitions.execute(staff.role, {
         action: 'check-in',
         reservation: reservation.status,
         assignedRoom: room.operationalState,
       });
-      if (!result.ok) throw new ConflictException('La habitacion asignada no esta lista para ocupar.');
+      if (!result.ok) throw new ConflictException('La habitación asignada no está lista para ocupar.');
       await annulPendingChange(tx, staff, id);
       return {
         reservation: await tx.updateReservation(id, {
@@ -73,7 +73,7 @@ export class StaysService {
     return this.reservations.transaction(async (tx) => {
       const reservation = await requireReservation(tx, id);
       if (reservation.status !== ReservationState.InStay) {
-        throw new ConflictException('La reserva no esta en estancia.');
+        throw new ConflictException('La reserva no está en estancia.');
       }
       const room = await assignedRoom(tx, reservation);
       const result = this.transitions.execute(staff.role, {
@@ -83,7 +83,7 @@ export class StaysService {
         target,
       });
       if (!result.ok || room === null) {
-        throw new ConflictException('Al salir, la habitacion solo puede quedar pendiente de limpieza o en limpieza.');
+        throw new ConflictException('Al salir, la habitación solo puede quedar pendiente de limpieza o en limpieza.');
       }
       const finished = await tx.updateReservation(id, {
         status: result.changes.reservation,
@@ -105,7 +105,7 @@ export class StaysService {
         action: 'confirm-no-show',
         reservation: reservation.status,
       });
-      if (!result.ok) throw new ConflictException('La reserva no esta confirmada.');
+      if (!result.ok) throw new ConflictException('La reserva no está confirmada.');
       if (!isPossibleNoShow(reservation.arrival, this.calendar.now())) {
         throw new ConflictException('La ausencia se puede confirmar desde las 22:00 de la fecha de entrada.');
       }
@@ -118,7 +118,7 @@ export class StaysService {
     return this.reservations.transaction(async (tx) => {
       const { status } = await requireReservation(tx, id);
       if (status !== ReservationState.Confirmed && status !== ReservationState.InStay) {
-        throw new ConflictException('Solo se corrigen los datos del huesped en reservas confirmadas o en estancia.');
+        throw new ConflictException('Solo se corrigen los datos del huésped en reservas confirmadas o en estancia.');
       }
       return tx.updateGuest(id, changes);
     });

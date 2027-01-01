@@ -53,14 +53,14 @@ export class ReservationChangesService {
     return this.reservations.transaction(async (tx) => {
       const reservation = await requireReservation(tx, id);
       requireConfirmed(reservation);
-      if (reservation.roomId !== null) throw new ConflictException('La reserva ya tiene una habitacion asignada.');
+      if (reservation.roomId !== null) throw new ConflictException('La reserva ya tiene una habitación asignada.');
       const resolved = await resolveRoom(tx, { roomId }, reservation.guests);
       if (resolved.roomTypeId !== reservation.roomTypeId) {
-        throw new UnprocessableEntityException('La habitacion no es del tipo reservado.');
+        throw new UnprocessableEntityException('La habitación no es del tipo reservado.');
       }
       const option = { ...optionOf(reservation), roomId };
       if (!(await isAvailable(tx, option, this.calendar.now(), id))) {
-        throw new ConflictException('La habitacion no esta disponible para esta reserva.');
+        throw new ConflictException('La habitación no está disponible para esta reserva.');
       }
       await annulPendingChange(tx, staff, id);
       return tx.updateReservation(id, { roomId });
@@ -81,7 +81,7 @@ export class ReservationChangesService {
       const { room, ...stay } = change;
       const option: StayOption = { ...current, ...stay };
       if (inStay && (room !== undefined || !sameStay({ ...option, departure: current.departure }, current))) {
-        throw new ConflictException('Con el huesped alojado solo se puede cambiar la fecha de salida.');
+        throw new ConflictException('Con el huésped alojado solo se puede cambiar la fecha de salida.');
       }
       if (room !== undefined || option.guests !== current.guests) {
         Object.assign(option, await resolveRoom(tx, room ?? requestedRoomOf(current), option.guests));
@@ -95,7 +95,7 @@ export class ReservationChangesService {
       if (staff.role === 'administrador') return this.moveToWaitlist(tx, staff, reservation, option, mayCancel);
 
       if ((await tx.findPendingChangeRequest(id)) !== null) {
-        throw new ConflictException('La reserva ya tiene un cambio pendiente de aprobacion.');
+        throw new ConflictException('La reserva ya tiene un cambio pendiente de aprobación.');
       }
       const request = await tx.createChangeRequest({
         ...option,
