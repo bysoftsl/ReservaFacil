@@ -3205,6 +3205,9 @@
                   "roomId": {
                     "type": "string",
                     "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "cancelarSinDisponibilidad": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -3279,7 +3282,7 @@
           }
         },
         "summary": "Modifica una reserva o, si no hay disponibilidad, propone el cambio",
-        "description": "Roles: administrador y recepcionista. Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera.",
+        "description": "Roles: administrador y recepcionista. Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera solo si envía `cancelarSinDisponibilidad: true`; si no, responde `409` con el tipo `cancelacion-sin-autorizar`.",
         "security": [
           {
             "bearer": []
@@ -3687,6 +3690,22 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "cancelarSinDisponibilidad": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Aprueba un cambio pendiente",
@@ -3731,7 +3750,7 @@
           }
         },
         "summary": "Aprueba un cambio pendiente",
-        "description": "Roles: administrador.",
+        "description": "Roles: administrador. Si sigue sin disponibilidad, cancela la reserva y crea una solicitud en espera solo con `cancelarSinDisponibilidad: true`; si no, responde `409` con el tipo `cancelacion-sin-autorizar`.",
         "security": [
           {
             "bearer": []

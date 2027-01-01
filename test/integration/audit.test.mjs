@@ -169,7 +169,12 @@ test('functional audit (task 15)', { timeout: 60000 }, async (t) => {
 
     const again = await audited('PATCH', `/reservas/${first.id}`, reception, longer);
     const request2 = again.response.headers.get('location').split('/').at(-1);
-    const approved = await audited('POST', `/solicitudes-de-cambio/${request2}/aprobar`, admin);
+    await expectEvents('POST', `/solicitudes-de-cambio/${request2}/aprobar`, admin, undefined, 409, [
+      ['aprobar_cambio', 'solicitud_de_cambio', request2, 'rechazado'],
+    ]);
+    const approved = await audited('POST', `/solicitudes-de-cambio/${request2}/aprobar`, admin, {
+      cancelarSinDisponibilidad: true,
+    });
     assert.equal(approved.response.status, 200, JSON.stringify(approved.response.body));
     const waiting = approved.recorded.at(-1).resourceId;
     assert.deepEqual(brief(approved.recorded), [

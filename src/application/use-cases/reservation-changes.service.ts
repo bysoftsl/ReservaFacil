@@ -19,6 +19,7 @@ import type {
   StayOption,
   WaitlistRequestData,
 } from '../ports/out/reservations.port';
+import { CancellationRequiredException } from '../cancellation-required.exception';
 import { validateStayLength } from './availability.service';
 import { ChangeStayStateUseCase } from './change-stay-state.use-case';
 import { isAvailable, priceOf, resolveRoom } from './reservation-option';
@@ -68,9 +69,9 @@ export class ReservationChangesService {
 
   /**
    * RF-029, RF-032 and RF-035: applies the change if there is a room for it. Otherwise reception asks for approval and
-   * an administrator moves the reservation to the waiting list.
+   * an administrator, who has to authorise the cancellation, moves the reservation to the waiting list.
    */
-  modify(staff: Staff, id: string, change: ReservationChange): Promise<ChangeOutcome> {
+  modify(staff: Staff, id: string, change: ReservationChange, mayCancel = false): Promise<ChangeOutcome> {
     return this.reservations.transaction(async (tx) => {
       const reservation = await requireReservation(tx, id);
       const inStay = reservation.status === ReservationState.InStay;
@@ -91,7 +92,7 @@ export class ReservationChangesService {
         return { kind: 'updated', reservation: await this.applyOption(tx, staff, reservation, option) };
       }
       if (inStay) throw new ConflictException('No hay disponibilidad para cambiar la fecha de salida.');
-      if (staff.role === 'administrador') return this.moveToWaitlist(tx, staff, reservation, option);
+      if (staff.role === 'administrador') return this.moveToWaitlist(tx, staff, reservation, option, mayCancel);
 
       if ((await tx.findPendingChangeRequest(id)) !== null) {
         throw new ConflictException('La reserva ya tiene un cambio pendiente de aprobacion.');
@@ -110,7 +111,7 @@ export class ReservationChangesService {
   }
 
   /** RF-033 and RF-034: the availability is checked again, because it may have changed since the request. */
-  approve(staff: Staff, requestId: string): Promise<ChangeOutcome> {
+  approve(staff: Staff, requestId: string, mayCancel = false): Promise<ChangeOutcome> {
     return this.reservations.transaction(async (tx) => {
       const request = await requirePendingRequest(tx, requestId);
       const reservation = await requireReservation(tx, request.reservationId);
@@ -122,7 +123,7 @@ export class ReservationChangesService {
       await resolveChange(tx, staff, requestId, 'aprobada');
       return (await isAvailable(tx, option, this.calendar.now(), reservation.id))
         ? { kind: 'updated', reservation: await this.applyOption(tx, staff, reservation, option) }
-        : this.moveToWaitlist(tx, staff, reservation, option);
+        : this.moveToWaitlist(tx, staff, reservation, option, mayCancel);
     });
   }
 
@@ -185,7 +186,9 @@ export class ReservationChangesService {
     staff: Staff,
     reservation: ReservationData,
     option: StayOption,
+    mayCancel: boolean,
   ): Promise<ChangeOutcome> {
+    if (!mayCancel) throw new CancellationRequiredException();
     const cancelled = await this.cancelReservation(tx, staff, reservation, null);
     const request = await tx.createWaitlistRequest({
       ...option,

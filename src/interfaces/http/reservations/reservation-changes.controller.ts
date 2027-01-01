@@ -9,6 +9,7 @@ import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decor
 import { IdParamsDto } from '../id.dto';
 import { readPage, toPage } from '../inventory/inventory-page.dto';
 import {
+  ApproveChangeDto,
   AssignRoomDto,
   CancelReservationDto,
   ChangeRequestListDto,
@@ -42,7 +43,7 @@ export class ReservationChangesController {
     {
       errors: [409, 422],
       description:
-        'Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera.',
+        'Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera solo si envía `cancelarSinDisponibilidad: true`; si no, responde `409` con el tipo `cancelacion-sin-autorizar`.',
     },
   )
   @Audited({ action: 'modificar_reserva', resource: 'reserva', fields: true, describe: describeChange })
@@ -53,7 +54,7 @@ export class ReservationChangesController {
     @Body() body: UpdateReservationDto,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    const outcome = await this.changes.modify(staff, id, toReservationChange(body));
+    const outcome = await this.changes.modify(staff, id, toReservationChange(body), body.cancelarSinDisponibilidad);
     if (outcome.kind === 'pending') {
       response.statusCode = 201;
       response.setHeader('Location', `/api/v1/solicitudes-de-cambio/${outcome.request.id}`);
@@ -93,7 +94,15 @@ export class ReservationChangesController {
   }
 
   @Post('solicitudes-de-cambio/:id/aprobar')
-  @Contract('Aprueba un cambio pendiente', { 200: 'ResultadoCambio' }, { errors: [409, 422] })
+  @Contract(
+    'Aprueba un cambio pendiente',
+    { 200: 'ResultadoCambio' },
+    {
+      errors: [409, 422],
+      description:
+        'Si sigue sin disponibilidad, cancela la reserva y crea una solicitud en espera solo con `cancelarSinDisponibilidad: true`; si no, responde `409` con el tipo `cancelacion-sin-autorizar`.',
+    },
+  )
   @Audited<ChangeOutcome>({
     action: 'aprobar_cambio',
     resource: 'solicitud_de_cambio',
@@ -103,8 +112,12 @@ export class ReservationChangesController {
     ],
   })
   @HttpCode(200)
-  async approve(@Param() { id }: IdParamsDto, @CurrentStaff() staff: AuthenticatedStaff) {
-    return toOutcomeResponse(await this.changes.approve(staff, id));
+  async approve(
+    @Param() { id }: IdParamsDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @Body() body: ApproveChangeDto,
+  ) {
+    return toOutcomeResponse(await this.changes.approve(staff, id, body.cancelarSinDisponibilidad));
   }
 
   @Post('solicitudes-de-cambio/:id/rechazar')

@@ -113,8 +113,8 @@ exclusiones indicados en otras secciones también se aplican.
 - **RF-031.** Una solicitud en espera conservará los datos del huésped, las fechas, el tipo o habitación solicitada y la cantidad de huéspedes.
 - **RF-032.** Si un recepcionista solicita modificar una reserva a una opción sin disponibilidad, el cambio quedará pendiente de aprobación del administrador y la reserva original permanecerá activa durante la revisión.
 - **RF-033.** Al aprobar un cambio pendiente, si la opción solicitada tiene disponibilidad tras una nueva comprobación, se actualizará directamente la reserva original.
-- **RF-034.** Al aprobar un cambio pendiente, si la opción solicitada sigue sin disponibilidad, la API solo cancelará la reserva original y creará una solicitud en espera si la reserva sigue «Confirmada». El cambio será consistente; en otro estado se rechazará sin cancelar ni crear la solicitud.
-- **RF-035.** Si el administrador realiza directamente un cambio sin disponibilidad, la API solo cancelará la reserva original y creará una solicitud en espera si la reserva está «Confirmada». El cambio será consistente; en otro estado se rechazará sin cancelar ni crear la solicitud.
+- **RF-034.** Al aprobar un cambio pendiente, si la opción solicitada sigue sin disponibilidad, la API solo cancelará la reserva original y creará una solicitud en espera si la reserva sigue «Confirmada» y el administrador autoriza expresamente la cancelación en la misma petición. Sin esa autorización, rechazará la aprobación con `409` y el cambio seguirá pendiente. El cambio será consistente; en otro estado se rechazará sin cancelar ni crear la solicitud.
+- **RF-035.** Si el administrador realiza directamente un cambio sin disponibilidad, la API solo cancelará la reserva original y creará una solicitud en espera si la reserva está «Confirmada» y el administrador autoriza expresamente la cancelación en la misma petición. Sin esa autorización, rechazará el cambio con `409`. El cambio será consistente; en otro estado se rechazará sin cancelar ni crear la solicitud.
 - **RF-036.** El administrador podrá cancelar una reserva en estado «Confirmada», según RF-063-bis.
 - **RF-064.** Al crear o modificar una reserva, la fecha de salida deberá ser posterior a la de entrada. Una solicitud con fechas iguales o invertidas se rechazará como inválida, sin modificar una reserva existente ni crear una solicitud en espera.
 
@@ -713,14 +713,32 @@ Característica: Disponibilidad y reservas
   @CA-034 @RF-034
   Escenario: Aprobación de cambio aún sin disponibilidad
     Dado una reserva «Confirmada» con un cambio pendiente cuya opción solicitada sigue sin disponibilidad
-    Cuando el administrador aprueba el cambio
+    Cuando el administrador aprueba el cambio y autoriza la cancelación
     Entonces se cancela la reserva original y se crea la solicitud en espera
 
   @CA-035 @RF-035
   Escenario: Cambio directo del administrador sin disponibilidad
     Dado una reserva «Confirmada» y una opción solicitada sin disponibilidad
-    Cuando el administrador realiza directamente el cambio
+    Cuando el administrador realiza directamente el cambio y autoriza la cancelación
     Entonces se cancela la reserva original y se crea la solicitud en espera
+
+  @CA-102 @RF-034 @RF-035
+  Esquema del escenario: Cambio que cancelaría la reserva sin autorización
+    Dado una reserva «Confirmada» y una opción solicitada sin disponibilidad
+    Cuando el administrador <operacion> sin autorizar la cancelación
+    Entonces la API devuelve 409 e indica que falta la autorización
+    Y no cambian la reserva, el cambio pendiente ni la lista de espera
+
+    Ejemplos:
+      | operacion                      |
+      | aprueba el cambio pendiente    |
+      | realiza directamente el cambio |
+
+  @CA-103 @RF-029 @RF-032
+  Escenario: Autorización que no hace falta
+    Dado una petición de cambio que autoriza la cancelación
+    Cuando hay disponibilidad o la envía un recepcionista
+    Entonces la reserva no se cancela: se actualiza o el cambio queda pendiente de aprobación
 
   @CA-036 @RF-036
   Escenario: Cancelación por el administrador
@@ -1264,6 +1282,7 @@ conservarse conforme a la política de retención que se defina.
 - **Alta de reservas (RF-019, RF-020, RF-022, RF-030, RF-074).** Cada reserva o solicitud guarda su propia copia de los datos del titular. El documento de identidad es texto libre, para admitir pasaportes extranjeros. Si no hay habitación, la solicitud pasa a la lista de espera aunque falten tarifas; las tarifas se exigen al confirmar.
 - **Importe base de la reserva (RF-046).** Se guarda al confirmar y los cambios posteriores de tarifa no lo alteran.
 - **PA-004-resuelta (RF-032 a RF-035).** Al rechazar un cambio, la solicitud queda «Rechazada» y la reserva no cambia. Cada reserva admite como máximo un cambio pendiente, que queda «Anulado» si la reserva se modifica, se cancela o deja de estar confirmada.
+- **Autorización para cancelar (RF-034, RF-035).** El administrador la da con `cancelarSinDisponibilidad: true`. Si falta, el `409` usa el tipo `cancelacion-sin-autorizar`, distinto de los demás conflictos, para que la interfaz pueda pedir confirmación.
 - **Importe al modificar (RF-029, RF-046, RF-048).** Se recalcula, con las tarifas, los impuestos y los cargos vigentes, solo si cambian las fechas o el tipo. Se conservan los cálculos anteriores.
 - **Huésped alojado (RF-070).** En una reserva «En estancia» solo se puede cambiar la fecha de salida, y solo si hay disponibilidad; en otro caso se rechaza con `409`.
 - **PA-007-resuelta (RF-047, RF-048).**

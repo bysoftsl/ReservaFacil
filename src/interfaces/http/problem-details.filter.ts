@@ -2,6 +2,7 @@ import { STATUS_CODES, type ServerResponse } from 'node:http';
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { RateProblem } from '../../domain/pricing/base-amount';
+import { CancellationRequiredException } from '../../application/cancellation-required.exception';
 import { RateProblemException } from '../../application/rate-problem.exception';
 import { ensureRequestId } from './request-id.interceptor';
 
@@ -127,6 +128,13 @@ function toProblemDetails(status: number, exception: unknown, requestId: string)
     detail: hasOwnMessage ? clientMessage : (category?.detail ?? title),
     instance: `urn:uuid:${requestId}`,
   };
+  if (exception instanceof CancellationRequiredException) {
+    return {
+      ...problem,
+      type: `${PROBLEM_TYPE_BASE_URI}cancelacion-sin-autorizar`,
+      title: 'Cancelación sin autorizar',
+    };
+  }
   if (!(exception instanceof RateProblemException)) return problem;
 
   return {

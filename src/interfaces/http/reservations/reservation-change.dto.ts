@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { PickType } from '@nestjs/mapped-types';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import type { ChangeRequestState } from '../../../application/ports/out/reservations.port';
 import type { ReservationChange } from '../../../application/use-cases/reservation-changes.service';
 import { ReservationState } from '../../../domain/stay-state-machine';
@@ -35,7 +36,14 @@ export class UpdateReservationDto {
   @IfPresent()
   @IsResourceId()
   roomId?: string;
+
+  /** Authorises the cancellation of the reservation if there is no room for the change (RF-035). */
+  @IfPresent()
+  @IsBoolean()
+  cancelarSinDisponibilidad?: boolean;
 }
+
+export class ApproveChangeDto extends PickType(UpdateReservationDto, ['cancelarSinDisponibilidad']) {}
 
 export class CancelReservationDto {
   @IsOptional()
