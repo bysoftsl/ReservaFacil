@@ -60,7 +60,15 @@ export class RoomsController {
   }
 
   @Patch(':id/estado-operativo')
-  @Contract('Cambia el estado operativo de una habitación', { 200: 'Habitacion' }, { errors: [409] })
+  @Contract(
+    'Cambia el estado operativo de una habitación',
+    { 200: 'Habitacion' },
+    {
+      errors: [403, 409],
+      description:
+        'Solo un administrador puede poner o quitar `fuera_de_servicio_o_mantenimiento`, que al quitarse pasa a `pendiente_de_limpieza`.',
+    },
+  )
   @Audited({ action: 'cambiar_estado_habitacion', resource: 'habitacion' })
   @Roles('administrador', 'recepcionista')
   changeState(

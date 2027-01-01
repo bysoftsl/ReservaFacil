@@ -15,15 +15,26 @@ describe('room states (RF-014-bis)', () => {
     [RoomState.Cleaning, RoomState.PendingCleaning],
     [RoomState.Cleaning, RoomState.Ready],
   ].map(String);
+  // PA-003
+  const onlyAdministrator = [
+    [RoomState.Ready, RoomState.OutOfService],
+    [RoomState.PendingCleaning, RoomState.OutOfService],
+    [RoomState.Cleaning, RoomState.OutOfService],
+    [RoomState.OutOfService, RoomState.PendingCleaning],
+  ].map(String);
 
   const cases = roles.flatMap((role) =>
     roomStates.flatMap((room) => roomStates.map((target) => ({ role, room, target }))),
   );
 
   it.each(cases)('$role: $room -> $target', ({ role, room, target }) => {
-    expect(planStayTransition(role, { action: 'change-room-state', room, target })).toEqual(
-      allowed.includes(String([room, target])) ? { ok: true, changes: { room: target } } : invalid,
-    );
+    const result = planStayTransition(role, { action: 'change-room-state', room, target });
+    if (role === 'recepcionista' && [room, target].includes(RoomState.OutOfService)) {
+      expect(result).toEqual({ ok: false, reason: 'role_not_allowed' });
+      return;
+    }
+    const permitted = [...allowed, ...onlyAdministrator].includes(String([room, target]));
+    expect(result).toEqual(permitted ? { ok: true, changes: { room: target } } : invalid);
   });
 
   it.each(roomStates)('registers a room as "%s" only when the initial state is allowed', (target) => {

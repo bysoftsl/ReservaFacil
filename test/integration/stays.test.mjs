@@ -100,6 +100,40 @@ test('check-in, check-out and no-shows (task 11)', { timeout: 60000 }, async (t)
     assert.deepEqual([await read(id), await roomState()], before);
   };
 
+  await scenario('CA-096, CA-097: out of service stops the check-in, but neither reservations nor blocks', async () => {
+    const path = `/habitaciones/${room.id}/estado-operativo`;
+    const change = (operationalState, token = admin) => request('PATCH', path, token, { operationalState });
+    const outOfService = 'fuera_de_servicio_o_mantenimiento';
+    const { id } = await reserve('10', '12');
+    for (const initial of ['lista_para_ocupar', 'pendiente_de_limpieza', 'en_limpieza']) {
+      await rooms.update(room.id, { operationalState: initial });
+      assert.equal((await change(outOfService)).status, 200);
+      assert.equal(await roomState(), outOfService);
+    }
+
+    assert.equal(await freeRooms('15', '17'), 1);
+    assert.equal((await reserve('15', '17')).roomId, room.id);
+    const block = await created(`/habitaciones/${room.id}/bloqueos`, {
+      startsOn: '2090-05-20',
+      endsOn: '2090-05-22',
+    });
+    assert.equal(await freeRooms('20', '22'), 0);
+    assert.equal(await roomState(), outOfService);
+    assert.equal((await request('DELETE', `/bloqueos/${block.id}`, admin)).status, 204);
+    assert.equal(await roomState(), outOfService);
+
+    at('10', '15:00');
+    await assertUnchanged(id, () => checkIn(id), 409);
+    await assertUnchanged(id, () => change('pendiente_de_limpieza', reception), 403);
+    assert.equal((await change('pendiente_de_limpieza')).status, 200);
+    await assertUnchanged(id, () => checkIn(id), 409);
+    for (const state of ['en_limpieza', 'lista_para_ocupar']) {
+      assert.equal((await change(state, reception)).status, 200);
+    }
+    assert.equal((await checkIn(id)).status, 200);
+    await assertUnchanged(id, () => change(outOfService), 409);
+  });
+
   await scenario('requires a session and valid data', async () => {
     const { id } = await reserve();
     for (const [method, path] of [
