@@ -8,6 +8,8 @@ import { DataSource } from 'typeorm';
 import { RoomRatesService } from '../../dist/application/use-cases/room-rates.service.js';
 import { StaffAccountsService } from '../../dist/application/use-cases/staff-accounts.service.js';
 import { RoomState } from '../../dist/domain/stay-state-machine.js';
+import { Guest } from '../../dist/infrastructure/persistence/typeorm/entities/guest.entity.js';
+import { Reservation } from '../../dist/infrastructure/persistence/typeorm/entities/reservation.entity.js';
 import { RoomBlock } from '../../dist/infrastructure/persistence/typeorm/entities/room-block.entity.js';
 import { RoomRate } from '../../dist/infrastructure/persistence/typeorm/entities/room-rate.entity.js';
 import { RoomType } from '../../dist/infrastructure/persistence/typeorm/entities/room-type.entity.js';
@@ -18,9 +20,9 @@ import { configureHttpApp } from '../../dist/interfaces/http/configure-http-app.
 
 const PASSWORD = 'acceptance-password';
 
-// Acceptance criteria (docs/spec.md, section 8) of tasks 1 to 7, over HTTP and with the configuration used in
-// production: INVENTORY_TEST_WRITES=false. Uses the .env connection, but only its own temporary database.
-test('acceptance criteria available up to task 7', { timeout: 60000 }, async (t) => {
+// Acceptance criteria (docs/spec.md, section 8) of tasks 1 to 8, over HTTP.
+// Uses the .env connection, but only its own temporary database.
+test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t) => {
   const database = `reservafacil_acceptance_${randomUUID().replaceAll('-', '')}`;
   const options = ormconfig.default.options;
   const connection = await mysql.createConnection({
@@ -51,7 +53,6 @@ test('acceptance criteria available up to task 7', { timeout: 60000 }, async (t)
 
   process.env.DB_NAME = database;
   process.env.NODE_ENV = 'test';
-  process.env.INVENTORY_TEST_WRITES = 'false';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   const { AppModule } = await import('../../dist/app.module.js');
   app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
@@ -128,6 +129,7 @@ test('acceptance criteria available up to task 7', { timeout: 60000 }, async (t)
       ['POST', '/usuarios'],
       ['PATCH', '/usuarios/1'],
       ['POST', '/usuarios/1/desactivar'],
+      ['GET', '/disponibilidad'],
       ['GET', '/tarifas'],
       ['GET', '/tarifas/1'],
       ['POST', '/tarifas'],
@@ -461,21 +463,150 @@ test('acceptance criteria available up to task 7', { timeout: 60000 }, async (t)
     });
   });
 
-  await t.test('RF-065: operations that could affect reservations stay closed by default', async () => {
-    const before = [await types.find(), await rooms.find()];
-    for (const [method, path, body] of [
-      ['POST', `/tipos-habitacion/${type.id}/desactivar`],
-      ['PATCH', `/tipos-habitacion/${type.id}`, { maxCapacity: 2 }],
-      ['POST', `/habitaciones/${room.id}/desactivar`],
-      ['PATCH', `/habitaciones/${room.id}`, { active: false }],
-      ['PATCH', `/habitaciones/${room.id}`, { capacity: 1 }],
-      ['POST', `/habitaciones/${room.id}/bloqueos`, { startsOn: '2027-01-10' }],
+  // Reservations are written directly until their API exists (task 9).
+  const reservations = source.getRepository(Reservation);
+  const blocks = source.getRepository(RoomBlock);
+  const guest = await source
+    .getRepository(Guest)
+    .save({ fullName: 'Huésped de prueba', identityDocument: '0912345678' });
+  const availability = async (arrival, departure, extra = '', token = reception) =>
+    request('GET', `/disponibilidad?arrival=${arrival}&departure=${departure}&guests=2${extra}`, token);
+  const triple = (await request('POST', '/tipos-habitacion', admin, { name: 'Triple', maxCapacity: 3 })).body;
+  const tripleRooms = [];
+  for (const number of ['301', '302']) {
+    const response = await request('POST', '/habitaciones', admin, {
+      number,
+      roomTypeId: triple.id,
+      capacity: 2,
+      location: 'Planta 3',
+      operationalState: RoomState.PendingCleaning,
+    });
+    tripleRooms.push(response.body);
+  }
+  const [first, second] = tripleRooms;
+  const reserve = (roomId, arrivalOn, departureOn, status = 'confirmada') =>
+    reservations.save({
+      guestId: guest.id,
+      roomTypeId: triple.id,
+      roomId,
+      arrivalOn,
+      departureOn,
+      guestCount: 2,
+      status,
+    });
+  const summary = ({ body }) =>
+    body.items.map(({ additionalReservations, rooms: free }) => [
+      additionalReservations,
+      free.map(({ number }) => number),
+    ]);
+  const onlyTriple = `&roomTypeId=${triple.id}`;
+  const blockRoom = (roomId, startsOn, endsOn) =>
+    request('POST', `/habitaciones/${roomId}/bloqueos`, admin, { startsOn, endsOn });
+
+  await t.test(
+    'CA-018: both roles see the free rooms of every suitable type, with price or missing rates',
+    async () => {
+      for (const token of [admin, reception]) {
+        const response = await availability('2090-05-10', '2090-05-12', '', token);
+        assert.equal(response.status, 200);
+        const byName = Object.fromEntries(response.body.items.map((item) => [item.name, item]));
+        assert.equal(byName['Doble río'].additionalReservations, 20);
+        assert.equal(byName['Doble río'].baseAmountUsd, '220.00');
+        assert.deepEqual(byName['Doble río'].rateProblems, []);
+        assert.deepEqual(byName.Triple, {
+          roomTypeId: triple.id,
+          name: 'Triple',
+          additionalReservations: 2,
+          rooms: tripleRooms.map(({ id, number, capacity, location, description }) => ({
+            id,
+            number,
+            capacity,
+            location,
+            description,
+          })),
+          baseAmountUsd: null,
+          currency: 'USD',
+          rateProblems: [
+            { night: '2090-05-10', reason: 'tarifa_ausente' },
+            { night: '2090-05-11', reason: 'tarifa_ausente' },
+          ],
+        });
+      }
+    },
+  );
+
+  await t.test('availability rejects invalid queries', async () => {
+    for (const [query, status] of [
+      ['', 400],
+      ['?arrival=2090-02-30&departure=2090-03-02&guests=2', 400],
+      ['?arrival=2090-05-10&departure=2090-05-12&guests=0', 400],
+      ['?arrival=2090-05-10&departure=2090-05-10&guests=2', 422],
+      ['?arrival=2020-05-10&departure=2020-05-12&guests=2', 422],
+      ['?arrival=2090-01-01&departure=2090-04-02&guests=2', 422],
+      [`?arrival=2090-05-10&departure=2090-05-12&guests=4${onlyTriple}`, 422],
+      ['?arrival=2090-05-10&departure=2090-05-12&guests=2&roomTypeId=999999', 404],
     ]) {
-      const response = await request(method, path, admin, body);
-      assert.equal(response.status, 409, `${method} ${path}`);
-      assert.match(response.body.detail, /RF-065/);
+      assert.equal((await request('GET', `/disponibilidad${query}`, reception)).status, status, query);
     }
-    assert.deepEqual([await types.find(), await rooms.find()], before);
-    assert.equal(await source.getRepository(RoomBlock).count(), 0);
   });
+
+  await t.test('CA-025, CA-026: assigned and unassigned reservations take up availability, others do not', async () => {
+    for (const status of ['finalizada', 'no_se_presento', 'cancelada']) {
+      await reserve(first.id, '2090-08-10', '2090-08-12', status);
+    }
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[2, ['301', '302']]]);
+    await reserve(first.id, '2090-08-10', '2090-08-12', 'en_estancia');
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[1, ['302']]]);
+    await reserve(null, '2090-08-11', '2090-08-13');
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[0, []]]);
+    assert.deepEqual(summary(await availability('2090-08-12', '2090-08-13', onlyTriple)), [[1, ['301']]]);
+    assert.deepEqual(summary(await availability('2090-08-13', '2090-08-14', onlyTriple)), [[2, ['301', '302']]]);
+    await reservations.clear();
+  });
+
+  await t.test('CA-015 to CA-017, CA-066, CA-067: blocks take up availability until released', async () => {
+    const firstBlock = await blockRoom(first.id, '2090-08-10', '2090-08-11');
+    const secondBlock = await blockRoom(second.id, '2090-08-11');
+    assert.deepEqual([firstBlock.status, secondBlock.status], [201, 201]);
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-11', onlyTriple)), [[1, ['302']]]);
+    assert.deepEqual(summary(await availability('2090-08-11', '2090-08-12', onlyTriple)), [[1, ['301']]]);
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[0, []]]);
+    for (const { body } of [firstBlock, secondBlock]) {
+      assert.equal((await request('DELETE', `/bloqueos/${body.id}`, admin)).status, 204);
+    }
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[2, ['301', '302']]]);
+    assert.equal((await blockRoom(first.id, '2020-01-01')).status, 422);
+  });
+
+  await t.test('CA-072: a change cannot take the assigned room from a reservation', async () => {
+    const reservation = await reserve(first.id, '2090-08-10', '2090-08-12');
+    const before = [await rooms.find(), await types.find(), await blocks.find(), await reservations.find()];
+    for (const [method, path, body] of [
+      ['POST', `/habitaciones/${first.id}/bloqueos`, { startsOn: '2090-08-11', endsOn: '2090-08-20' }],
+      ['POST', `/habitaciones/${first.id}/bloqueos`, { startsOn: '2090-01-01' }],
+      ['POST', `/habitaciones/${first.id}/desactivar`],
+      ['POST', `/tipos-habitacion/${triple.id}/desactivar`],
+      ['PATCH', `/habitaciones/${first.id}`, { capacity: 1 }],
+      ['PATCH', `/habitaciones/${first.id}`, { roomTypeId: type.id }],
+    ]) {
+      assert.equal((await request(method, path, admin, body)).status, 409, `${method} ${path}`);
+    }
+    assert.deepEqual([await rooms.find(), await types.find(), await blocks.find(), await reservations.find()], before);
+    await reservations.delete(reservation.id);
+    assert.equal((await request('POST', `/habitaciones/${first.id}/desactivar`, admin)).status, 200);
+    assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[1, ['302']]]);
+    assert.equal((await request('PATCH', `/habitaciones/${first.id}`, admin, { active: true })).status, 200);
+  });
+
+  await t.test(
+    'CA-073, CA-074: two simultaneous blocks cannot take both rooms from an unassigned reservation',
+    async () => {
+      await reserve(null, '2090-08-10', '2090-08-12');
+      const before = await blocks.count();
+      const responses = await Promise.all(tripleRooms.map(({ id }) => blockRoom(id, '2090-08-11', '2090-08-12')));
+      assert.deepEqual(responses.map(({ status }) => status).sort(), [201, 409]);
+      assert.equal(await blocks.count(), before + 1);
+      assert.equal(await reservations.countBy({ status: 'confirmada' }), 1);
+    },
+  );
 });

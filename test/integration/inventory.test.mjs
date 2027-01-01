@@ -6,9 +6,6 @@ import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcrypt';
 import mysql from 'mysql2/promise';
 import { DataSource } from 'typeorm';
-import { INVENTORY_PORT } from '../../dist/application/ports/out/inventory.port.js';
-import { ChangeStayStateUseCase } from '../../dist/application/use-cases/change-stay-state.use-case.js';
-import { InventoryService } from '../../dist/application/use-cases/inventory.service.js';
 import { RoomState } from '../../dist/domain/stay-state-machine.js';
 import { AvailabilityGuard } from '../../dist/infrastructure/persistence/typeorm/entities/availability-guard.entity.js';
 import { RoomBlock } from '../../dist/infrastructure/persistence/typeorm/entities/room-block.entity.js';
@@ -17,8 +14,6 @@ import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/roo
 import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
 import ormconfig from '../../dist/infrastructure/persistence/typeorm/ormconfig.js';
 import { configureHttpApp } from '../../dist/interfaces/http/configure-http-app.js';
-import { UpdateRoomTypeDto } from '../../dist/interfaces/http/inventory/room-type.dto.js';
-import { UpdateRoomDto } from '../../dist/interfaces/http/inventory/room.dto.js';
 
 // Uses the .env connection, but creates and drops only its own uniquely named database.
 test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 60000 }, async (t) => {
@@ -62,7 +57,6 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
 
   process.env.DB_NAME = database;
   process.env.NODE_ENV = 'test';
-  process.env.INVENTORY_TEST_WRITES = 'true';
   process.env.JWT_SECRET = randomBytes(48).toString('base64url');
   process.env.JWT_EXPIRES_IN = '1h';
   const { AppModule } = await import('../../dist/app.module.js');
@@ -152,8 +146,8 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
       ['POST', '/habitaciones', { ...roomInput, number: '102' }],
       ['PATCH', `/habitaciones/${room.id}`, { capacity: 1 }],
       ['POST', `/habitaciones/${room.id}/desactivar`],
-      ['POST', `/habitaciones/${room.id}/bloqueos`, { startsOn: '2027-01-01' }],
-      ['PATCH', '/bloqueos/1', { startsOn: '2027-01-02' }],
+      ['POST', `/habitaciones/${room.id}/bloqueos`, { startsOn: '2090-01-01' }],
+      ['PATCH', '/bloqueos/1', { startsOn: '2090-01-02' }],
       ['DELETE', '/bloqueos/1'],
     ]) {
       assert.equal((await request(method, path, receptionToken, body)).status, 403, `${method} ${path}`);
@@ -260,64 +254,40 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
     assert.equal((await request('GET', `/habitaciones?cursor=${first.nextCursor}`, receptionToken)).status, 400);
   });
 
-  await t.test('keeps RF-065 reductions disabled without the explicit test opt-in', async () => {
-    const gated = new InventoryService(app.get(INVENTORY_PORT), false, app.get(ChangeStayStateUseCase));
-    const roomPatch = Object.assign(new UpdateRoomDto(), { description: 'Actualizacion ordinaria' });
-    const typePatch = Object.assign(new UpdateRoomTypeDto(), { name: 'Doble renovada' });
-    const updatedRoom = await gated.updateRoom(room.id, roomPatch);
-    const updatedType = await gated.updateRoomType(type.id, typePatch);
-    assert.equal(updatedRoom.active, true);
-    assert.equal(updatedRoom.capacity, 2);
-    assert.equal(updatedType.active, true);
-    assert.equal(updatedType.maxCapacity, 4);
-    for (const operation of [
-      () => gated.updateRoom(room.id, { active: false }),
-      () => gated.updateRoom(room.id, { capacity: 1 }),
-      () => gated.updateRoomType(type.id, { active: false }),
-      () => gated.updateRoomType(type.id, { maxCapacity: 3 }),
-      () => gated.createBlock(room.id, { startsOn: '2027-01-01' }),
-    ]) {
-      await assert.rejects(operation, (error) => error.getStatus() === 409 && /RF-065/.test(error.message));
-    }
-    assert.equal((await source.getRepository(Room).findOneByOrFail({ id: room.id })).active, true);
-    assert.equal((await source.getRepository(RoomType).findOneByOrFail({ id: type.id })).maxCapacity, 4);
-    assert.equal(await source.getRepository(RoomBlock).count(), 0);
-  });
-
   await t.test('creates, edits and releases dated/indefinite blocks without deleting their history', async () => {
-    for (const body of [{ startsOn: '2027-02-30' }, { startsOn: '2027-01-01T12:00:00Z' }]) {
+    for (const body of [{ startsOn: '2090-02-30' }, { startsOn: '2090-01-01T12:00:00Z' }]) {
       assert.equal((await request('POST', `/habitaciones/${room.id}/bloqueos`, adminToken, body)).status, 400);
     }
     assert.equal(
       (
         await request('POST', `/habitaciones/${room.id}/bloqueos`, adminToken, {
-          startsOn: '2027-01-02',
-          endsOn: '2027-01-02',
+          startsOn: '2090-01-02',
+          endsOn: '2090-01-02',
         })
       ).status,
       422,
     );
-    const response = await request('POST', `/habitaciones/${room.id}/bloqueos`, adminToken, { startsOn: '2027-01-02' });
+    const response = await request('POST', `/habitaciones/${room.id}/bloqueos`, adminToken, { startsOn: '2090-01-02' });
     assert.equal(response.status, 201);
     const block = await response.json();
     assert.equal(block.endsOn, null);
     assert.equal(response.headers.get('location'), `/api/v1/bloqueos/${block.id}`);
     assert.equal((await request('GET', `/bloqueos/${block.id}`, receptionToken)).status, 200);
-    assert.equal((await request('PATCH', `/bloqueos/${block.id}`, adminToken, { endsOn: '2027-01-03' })).status, 200);
+    assert.equal((await request('PATCH', `/bloqueos/${block.id}`, adminToken, { endsOn: '2090-01-03' })).status, 200);
     const released = await request('DELETE', `/bloqueos/${block.id}`, adminToken);
     assert.equal(released.status, 204);
     assert.equal(await released.text(), '');
     assert.ok(released.headers.get('x-request-id'));
     const stored = await source.getRepository(RoomBlock).findOneByOrFail({ id: block.id });
-    assert.equal(stored.startsOn, '2027-01-02');
-    assert.equal(stored.endsOn, '2027-01-03');
+    assert.equal(stored.startsOn, '2090-01-02');
+    assert.equal(stored.endsOn, '2090-01-03');
     assert.ok(stored.releasedAt instanceof Date);
     assert.equal((await request('PATCH', `/bloqueos/${block.id}`, adminToken, { endsOn: null })).status, 409);
   });
 
   await t.test('allows overlapping blocks and releases them independently', async () => {
     const path = `/habitaciones/${room.id}/bloqueos`;
-    const body = { startsOn: '2027-03-01', endsOn: '2027-03-05' };
+    const body = { startsOn: '2090-03-01', endsOn: '2090-03-05' };
     const first = await request('POST', path, adminToken, body);
     const second = await request('POST', path, adminToken, body);
     assert.deepEqual([first.status, second.status], [201, 201]);
@@ -353,7 +323,7 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
     await assert.rejects(source.getRepository(Room).update(room.id, { capacity: 0 }));
     await assert.rejects(source.getRepository(RoomType).update(type.id, { maxCapacity: 0 }));
     await assert.rejects(
-      source.getRepository(RoomBlock).insert({ roomId: room.id, startsOn: '2027-01-02', endsOn: '2027-01-01' }),
+      source.getRepository(RoomBlock).insert({ roomId: room.id, startsOn: '2090-01-02', endsOn: '2090-01-01' }),
     );
     await source.getRepository(AvailabilityGuard).delete('1');
     const response = await request('PATCH', `/habitaciones/${room.id}/estado-operativo`, receptionToken, {

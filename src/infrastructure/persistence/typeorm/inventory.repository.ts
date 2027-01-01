@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import type { TypeAllocation } from '../../../domain/reservation/allocation';
 import type {
   InventoryPageRequest,
   InventoryPort,
@@ -13,6 +14,7 @@ import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { RoomBlock } from './entities/room-block.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
+import { loadAllocation } from './load-allocation';
 import { rejectDuplicates } from './reject-duplicates';
 
 class InventoryStore implements InventoryTransaction {
@@ -62,6 +64,10 @@ class InventoryStore implements InventoryTransaction {
     const query = this.manager.createQueryBuilder(Room, 'room').where('room.roomTypeId = :roomTypeId', { roomTypeId });
     if (this.locking) query.setLock('pessimistic_write');
     return (await query.getMany()).map(toRoom);
+  }
+
+  allocationOf(roomTypeId: string, today: string): Promise<TypeAllocation> {
+    return loadAllocation(this.manager, roomTypeId, today, this.locking);
   }
 
   async saveRoomType(data: InventoryWrite<RoomTypeData>): Promise<RoomTypeData> {

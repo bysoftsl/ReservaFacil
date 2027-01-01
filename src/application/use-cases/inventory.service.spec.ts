@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { HttpException } from '@nestjs/common';
+import type { CommittedStay } from '../../domain/reservation/allocation';
 import { planStayTransition, RoomState } from '../../domain/stay-state-machine';
 import type {
   InventoryPort,
@@ -17,12 +18,24 @@ class FakeInventory implements InventoryPort {
   types = new Map<string, RoomTypeData>();
   rooms = new Map<string, RoomData>();
   blocks = new Map<string, RoomBlockData>();
+  stays: (CommittedStay & { roomTypeId: string })[] = [];
   writes = 0;
   private nextId = 100;
 
-  transaction<T>(operation: (inventory: InventoryTransaction) => Promise<T>): Promise<T> {
-    return operation(this);
+  async transaction<T>(operation: (inventory: InventoryTransaction) => Promise<T>): Promise<T> {
+    const before = [new Map(this.types), new Map(this.rooms), new Map(this.blocks), this.writes] as const;
+    try {
+      return await operation(this);
+    } catch (error: unknown) {
+      [this.types, this.rooms, this.blocks, this.writes] = before;
+      throw error;
+    }
   }
+  allocationOf = async (id: string) => ({
+    rooms: [...this.rooms.values()].filter((room) => room.roomTypeId === id && room.active),
+    blocks: [...this.blocks.values()].filter((block) => block.releasedAt === null),
+    stays: this.stays.filter((stay) => stay.roomTypeId === id),
+  });
   findRoomType = async (id: string) => this.types.get(id) ?? null;
   findRoom = async (id: string) => this.rooms.get(id) ?? null;
   findBlock = async (id: string) => this.blocks.get(id) ?? null;
@@ -63,8 +76,7 @@ const newRoom = {
 
 describe('InventoryService', () => {
   let store: FakeInventory;
-  let service: InventoryService; // As in production: the operations that depend on RF-065 are disabled.
-  let unlocked: InventoryService;
+  let service: InventoryService;
 
   beforeEach(() => {
     store = new FakeInventory();
@@ -72,8 +84,7 @@ describe('InventoryService', () => {
     store.rooms.set(room.id, room);
     store.blocks.set(block.id, block);
     const transitions = new ChangeStayStateUseCase({ validateTransition: planStayTransition });
-    service = new InventoryService(store, false, transitions);
-    unlocked = new InventoryService(store, true, transitions);
+    service = new InventoryService(store, { today: () => '2027-01-05' }, transitions);
   });
 
   async function expectRejection(operation: Promise<unknown>, status: number, message?: RegExp): Promise<void> {
@@ -108,15 +119,15 @@ describe('InventoryService', () => {
     it('allows raising the capacity but never below that of its rooms', async () => {
       await expect(service.updateRoomType('1', { maxCapacity: 5 })).resolves.toMatchObject({ maxCapacity: 5 });
       store.writes = 0;
-      await expectRejection(unlocked.updateRoomType('1', { maxCapacity: 1 }), 422);
-      await expect(unlocked.updateRoomType('1', { maxCapacity: 2 })).resolves.toMatchObject({ maxCapacity: 2 });
+      await expectRejection(service.updateRoomType('1', { maxCapacity: 1 }), 422);
+      await expect(service.updateRoomType('1', { maxCapacity: 2 })).resolves.toMatchObject({ maxCapacity: 2 });
     });
   });
 
   it('deactivates a type only when none of its rooms is active', async () => {
-    await expectRejection(unlocked.updateRoomType('1', { active: false }), 409, /habitaciones activas/);
+    await expectRejection(service.updateRoomType('1', { active: false }), 409, /habitaciones activas/);
     store.rooms.set('10', { ...room, active: false });
-    await expect(unlocked.updateRoomType('1', { active: false })).resolves.toMatchObject({ active: false });
+    await expect(service.updateRoomType('1', { active: false })).resolves.toMatchObject({ active: false });
   });
 
   describe('rooms', () => {
@@ -178,50 +189,92 @@ describe('InventoryService', () => {
     });
   });
 
-  describe('operations waiting for RF-065', () => {
-    it.each<[string, (inventory: InventoryService) => Promise<unknown>]>([
-      ['deactivating a type', (inventory) => inventory.updateRoomType('2', { active: false })],
-      ['reducing the capacity of a type', (inventory) => inventory.updateRoomType('1', { maxCapacity: 3 })],
-      ['deactivating a room', (inventory) => inventory.updateRoom('10', { active: false })],
-      ['reducing the capacity of a room', (inventory) => inventory.updateRoom('10', { capacity: 1 })],
-      ['moving a room to another type', (inventory) => inventory.updateRoom('10', { roomTypeId: '2' })],
-      ['blocking a room', (inventory) => inventory.createBlock('10', { startsOn: '2027-02-01' })],
-      ['editing a block', (inventory) => inventory.updateBlock('20', { endsOn: null })],
-    ])('%s is rejected without writing, and works once enabled', async (_name, operation) => {
+  describe('changes that could affect commitments (RF-065)', () => {
+    const changes: [string, (inventory: InventoryService) => Promise<unknown>][] = [
+      ['deactivating the room', (inventory) => inventory.updateRoom('10', { active: false })],
+      ['reducing its capacity', (inventory) => inventory.updateRoom('10', { capacity: 1 })],
+      ['moving it to another type', (inventory) => inventory.updateRoom('10', { roomTypeId: '2' })],
+      [
+        'blocking it for one night',
+        (inventory) => inventory.createBlock('10', { startsOn: '2027-02-02', endsOn: '2027-02-03' }),
+      ],
+      ['blocking it indefinitely', (inventory) => inventory.createBlock('10', { startsOn: '2027-01-15' })],
+      ['extending a block', (inventory) => inventory.updateBlock('20', { endsOn: null })],
+    ];
+    const stay = { roomTypeId: '1', guests: 2, arrival: '2027-02-01', departure: '2027-02-04' };
+
+    beforeEach(() => {
       store.types.set('2', { ...type, id: '2', name: 'Suite' });
-      await expectRejection(operation(service), 409, /RF-065/);
-      await operation(unlocked);
-      expect(store.writes).toBe(1);
+    });
+
+    it.each(changes)('%s is rejected for an assigned reservation (CA-072)', async (_name, change) => {
+      store.stays = [{ ...stay, roomId: '10' }];
+      store.rooms.set('11', { ...room, id: '11', number: '102' });
+      const before = [new Map(store.rooms), new Map(store.blocks)];
+      await expectRejection(change(service), 409, /reserva confirmada/);
+      expect([store.rooms, store.blocks]).toEqual(before);
+    });
+
+    it.each(changes)(
+      '%s is rejected if it takes the only room of an unassigned reservation (CA-073), and allowed with another (CA-074)',
+      async (_name, change) => {
+        store.stays = [{ ...stay, roomId: null }];
+        await expectRejection(change(service), 409, /reserva confirmada/);
+        store.rooms.set('11', { ...room, id: '11', number: '102' });
+        await change(service);
+        expect(store.writes).toBe(1);
+      },
+    );
+
+    it('allows a block on other dates and changes without an effect on commitments', async () => {
+      store.stays = [{ ...stay, roomId: '10' }];
+      await service.createBlock('10', { startsOn: '2027-02-04' });
+      await service.updateRoom('10', { description: 'Renovada' });
+      expect(store.writes).toBe(2);
     });
   });
 
   describe('blocks', () => {
     it('creates dated and indefinite blocks (RF-015, RF-016)', async () => {
-      await expect(unlocked.createBlock('10', { startsOn: '2027-02-01', endsOn: '2027-02-02' })).resolves.toMatchObject(
-        { roomId: '10', startsOn: '2027-02-01', endsOn: '2027-02-02', releasedAt: null },
-      );
-      await expect(unlocked.createBlock('10', { startsOn: '2027-03-01' })).resolves.toMatchObject({ endsOn: null });
+      await expect(service.createBlock('10', { startsOn: '2027-02-01', endsOn: '2027-02-02' })).resolves.toMatchObject({
+        roomId: '10',
+        startsOn: '2027-02-01',
+        endsOn: '2027-02-02',
+        releasedAt: null,
+      });
+      await expect(service.createBlock('10', { startsOn: '2027-03-01' })).resolves.toMatchObject({ endsOn: null });
     });
 
     it('allows overlapping blocks, each released on its own', async () => {
-      const second = await unlocked.createBlock('10', { startsOn: '2027-01-11', endsOn: '2027-01-15' });
+      const second = await service.createBlock('10', { startsOn: '2027-01-11', endsOn: '2027-01-15' });
       await service.releaseBlock('20');
       await expect(service.getBlock(second.id)).resolves.toMatchObject({ releasedAt: null });
     });
 
     it.each(['2027-02-01', '2027-01-31'])('rejects the end %s for a block starting on 2027-02-01', (endsOn) =>
-      expectRejection(unlocked.createBlock('10', { startsOn: '2027-02-01', endsOn }), 422),
+      expectRejection(service.createBlock('10', { startsOn: '2027-02-01', endsOn }), 422),
     );
 
+    it('starts a block today or later, but still edits one that already started', async () => {
+      await expectRejection(service.createBlock('10', { startsOn: '2027-01-04' }), 422);
+      await expectRejection(service.updateBlock('20', { startsOn: '2027-01-04' }), 422);
+      await expect(service.createBlock('10', { startsOn: '2027-01-05' })).resolves.toBeDefined();
+      store.blocks.set('21', { ...block, id: '21', startsOn: '2027-01-02' });
+      await expect(service.updateBlock('21', { endsOn: '2027-01-08' })).resolves.toMatchObject({
+        startsOn: '2027-01-02',
+        endsOn: '2027-01-08',
+      });
+    });
+
     it('validates an edit against the stored dates', () =>
-      expectRejection(unlocked.updateBlock('20', { startsOn: '2027-01-12' }), 422));
+      expectRejection(service.updateBlock('20', { startsOn: '2027-01-12' }), 422));
 
     it('releases a block keeping its history, and does not edit it afterwards (RF-017)', async () => {
       await service.releaseBlock('20');
       const released = await service.getBlock('20');
       expect(released).toEqual({ ...block, releasedAt: expect.any(String) });
       store.writes = 0;
-      await expectRejection(unlocked.updateBlock('20', { endsOn: null }), 409);
+      await expectRejection(service.updateBlock('20', { endsOn: null }), 409);
     });
   });
 
@@ -235,5 +288,5 @@ describe('InventoryService', () => {
     ['createBlock', (inventory) => inventory.createBlock('9', { startsOn: '2027-02-01' })],
     ['updateBlock', (inventory) => inventory.updateBlock('9', {})],
     ['releaseBlock', (inventory) => inventory.releaseBlock('9')],
-  ])('%s answers 404 for an unknown id', (_name, operation) => expectRejection(operation(unlocked), 404));
+  ])('%s answers 404 for an unknown id', (_name, operation) => expectRejection(operation(service), 404));
 });
