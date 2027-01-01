@@ -4,8 +4,8 @@ import { parseAuthConfig } from './auth-config';
 const JWT_SECRET = 's'.repeat(32);
 
 describe('parseAuthConfig', () => {
-  it('defaults the token lifetime to 1h', () => {
-    expect(parseAuthConfig({ JWT_SECRET })).toEqual({ jwtSecret: JWT_SECRET, jwtExpiresInSeconds: 3_600 });
+  it('defaults the token lifetime to a shift of 8h (PA-010)', () => {
+    expect(parseAuthConfig({ JWT_SECRET })).toEqual({ jwtSecret: JWT_SECRET, jwtExpiresInSeconds: 28_800 });
   });
 
   it.each([

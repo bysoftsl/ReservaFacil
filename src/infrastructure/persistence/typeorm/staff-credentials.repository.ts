@@ -10,10 +10,12 @@ export class TypeOrmStaffCredentialsRepository implements StaffCredentialsPort {
 
   async findByUsername(username: string): Promise<StaffCredentials | null> {
     const staff = await this.staffUsers.findOne({
-      select: { id: true, role: true, passwordHash: true, active: true },
+      select: { id: true, role: true, passwordHash: true, active: true, sessionVersion: true },
       where: { username },
     });
 
-    return staff && { id: staff.id, role: staff.role, passwordHash: staff.passwordHash, active: staff.active };
+    if (staff === null) return null;
+    const { id, role, passwordHash, active, sessionVersion } = staff;
+    return { id, role, passwordHash, active, sessionVersion };
   }
 }

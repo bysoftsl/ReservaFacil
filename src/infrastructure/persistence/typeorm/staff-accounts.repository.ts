@@ -47,9 +47,15 @@ export class TypeOrmStaffAccountsRepository implements StaffAccountsPort {
           return rows.map(({ id }) => id);
         },
         async update(id, changes: StaffAccountChanges) {
-          const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
-          if (Object.keys(defined).length > 0)
-            await rejectDuplicates(staffUsers.update(id, defined), DUPLICATE_USERNAME);
+          const account = await staffUsers.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+          if (account === null) return null;
+          const { role, active, sessionVersion } = account;
+          Object.assign(account, Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)));
+          // PA-010: a new password, role or state closes the open sessions, which reactivating does not reopen.
+          if (changes.passwordHash !== undefined || account.role !== role || account.active !== active) {
+            account.sessionVersion = sessionVersion + 1;
+          }
+          await rejectDuplicates(staffUsers.save(account), DUPLICATE_USERNAME);
           return findAccount(staffUsers, id);
         },
       };

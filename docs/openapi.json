@@ -7,7 +7,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Comprueba que el servicio responde",
+            "description": "Comprueba que la API y su base de datos responden",
             "headers": {
               "X-Request-Id": {
                 "description": "Identificador de la solicitud, generado por la API.",
@@ -28,9 +28,12 @@
           },
           "500": {
             "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
           }
         },
-        "summary": "Comprueba que el servicio responde",
+        "summary": "Comprueba que la API y su base de datos responden",
         "description": "Público.",
         "security": []
       }
@@ -6523,6 +6526,26 @@
       },
       "Error500": {
         "description": "Error interno, sin detalles.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "La API no puede usar su base de datos.",
         "headers": {
           "X-Request-Id": {
             "description": "Identificador de la solicitud, generado por la API.",

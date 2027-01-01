@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
@@ -7,11 +7,15 @@ import { configureHttpApp } from './interfaces/http/configure-http-app';
 import { setupApiDocs } from './interfaces/http/openapi/api-docs';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: new ConsoleLogger({ json: true }) });
   configureHttpApp(app);
   setupApiDocs(app);
-  const port = app.get(ConfigService).getOrThrow<number>('PORT');
-  await app.listen(port);
+  // Ends the requests in progress and the connections to the database before stopping.
+  app.enableShutdownHooks();
+  const config = app.get(ConfigService);
+  const port = config.getOrThrow<number>('PORT');
+  const host = config.get<string>('HOST');
+  await (host ? app.listen(port, host) : app.listen(port));
 }
 
 void bootstrap().catch((error: unknown) => {

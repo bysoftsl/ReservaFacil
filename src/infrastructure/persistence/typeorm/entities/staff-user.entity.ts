@@ -20,4 +20,8 @@ export class StaffUser {
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;
+
+  /** Goes up to close every session of the account: a token is only valid with the version it was issued for. */
+  @Column({ name: 'session_version', type: 'int', unsigned: true, default: 1 })
+  sessionVersion!: number;
 }

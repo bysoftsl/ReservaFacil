@@ -1,0 +1,6 @@
+# Sustituye el dominio. Caddy obtiene y renueva el certificado, y redirige HTTP a HTTPS.
+# La API debe arrancar con HOST=127.0.0.1 para que solo se llegue a ella por aquí.
+api.hotel.example {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3000
+}

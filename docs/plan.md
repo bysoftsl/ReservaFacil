@@ -47,7 +47,7 @@ Migraciones versionadas, `synchronize: false` y `utf8mb4`. Identificadores `BIGI
 
 | Tabla | Columnas, relaciones y restricciones principales |
 | --- | --- |
-| `staff_user` | `username VARCHAR(100) UNIQUE`, `password_hash VARCHAR(255)`, `role`, `active BOOLEAN`. Referenciada por solicitudes de cambio, movimientos y auditoría. |
+| `staff_user` | `username VARCHAR(100) UNIQUE`, `password_hash VARCHAR(255)`, `role`, `active BOOLEAN`, `session_version` (cierra las sesiones al aumentar). Referenciada por solicitudes de cambio, movimientos y auditoría. |
 | `room_type` | Nombre, descripción, capacidad máxima `SMALLINT UNSIGNED` positiva y estado activo. Un tipo tiene habitaciones y tarifas. |
 | `room` | `number VARCHAR(32) UNIQUE`, `room_type_id` FK, capacidad positiva, ubicación, descripción/comodidades, `active BOOLEAN`, `operational_state`. Índice por tipo y vigencia. Desactivación, estado operativo y bloqueo son conceptos distintos. |
 | `room_block` | `room_id` FK, `starts_on DATE`, `ends_on DATE NULL` (indefinido), `released_at DATETIME(3) NULL`. Validar `ends_on > starts_on` si existe; índice `(room_id, released_at, starts_on, ends_on)`. |

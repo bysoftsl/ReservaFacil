@@ -26,6 +26,7 @@ const errorDescriptions = {
   409: 'El estado actual no permite la operación.',
   422: 'La solicitud incumple una regla de negocio.',
   500: 'Error interno, sin detalles.',
+  503: 'La API no puede usar su base de datos.',
 } as const;
 
 const requestIdHeader = {

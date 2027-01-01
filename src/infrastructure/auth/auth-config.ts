@@ -14,8 +14,8 @@ export function parseAuthConfig(env: Readonly<Record<string, unknown>>): AuthCon
     throw new Error(`JWT_SECRET must be set to at least ${MIN_JWT_SECRET_LENGTH} characters.`);
   }
 
-  // The 1h default is provisional until PA-010 defines the token lifetime (docs/spec.md).
-  const rawExpiresIn = env.JWT_EXPIRES_IN ?? '1h';
+  // A work shift (PA-010).
+  const rawExpiresIn = env.JWT_EXPIRES_IN ?? '8h';
   const match = typeof rawExpiresIn === 'string' ? DURATION.exec(rawExpiresIn) : null;
   const jwtExpiresInSeconds = match ? Number(match[1]) * SECONDS_PER_UNIT[match[2]] : NaN;
 

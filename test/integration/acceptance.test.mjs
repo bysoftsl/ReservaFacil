@@ -87,7 +87,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     users.create({ username: 'inactiva', passwordHash, role: 'recepcionista', active: false }),
   ]);
   const login = (username, password = PASSWORD) => request('POST', '/auth/login', undefined, { username, password });
-  const admin = (await login('administracion')).body.accessToken;
+  let admin = (await login('administracion')).body.accessToken;
   const reception = (await login('recepcion')).body.accessToken;
   let type;
   let room;
@@ -208,6 +208,8 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     assert.equal(await users.countBy({ role: 'administrador', active: true }), 1);
     await users.update(last.id, { active: true });
     await users.update(other.id, { active: false });
+    // If its deactivation was the one accepted, its session was closed.
+    admin = (await login('administracion')).body.accessToken;
   });
 
   await t.test('CA-003: reception cannot manage accounts', async () => {
