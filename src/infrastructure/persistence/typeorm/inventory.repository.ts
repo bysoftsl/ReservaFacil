@@ -1,5 +1,5 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { Injectable } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
 import type {
   InventoryPageRequest,
   InventoryPort,
@@ -13,6 +13,7 @@ import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { RoomBlock } from './entities/room-block.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
+import { rejectDuplicates } from './reject-duplicates';
 
 class InventoryStore implements InventoryTransaction {
   constructor(
@@ -105,17 +106,6 @@ export class TypeOrmInventoryRepository extends InventoryStore implements Invent
       if (!guard) throw new Error('The inventory guard row (id=1) is missing.');
       return operation(new InventoryStore(manager, true));
     });
-  }
-}
-
-async function rejectDuplicates<T>(write: Promise<T>, message: string): Promise<T> {
-  try {
-    return await write;
-  } catch (error: unknown) {
-    if (error instanceof QueryFailedError && error.driverError.code === 'ER_DUP_ENTRY') {
-      throw new ConflictException(message);
-    }
-    throw error;
   }
 }
 
