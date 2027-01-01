@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { calculateBaseAmount } from '../../domain/pricing/base-amount';
 import { canAllocate } from '../../domain/reservation/allocation';
+import type { TypeAllocation } from '../../domain/reservation/allocation';
 import type { HotelMoment } from '../../domain/reservation/hotel-moment';
 import type { ReservationsTransaction, StayOption } from '../ports/out/reservations.port';
 import { RateProblemException } from '../rate-problem.exception';
@@ -42,9 +43,13 @@ export async function isAvailable(
   now: HotelMoment,
   currentReservationId?: string,
 ): Promise<boolean> {
+  if (option.departure <= now.date) return true; // No night is left to commit.
+  return fitsIn(await tx.allocationOf(option.roomTypeId, now, currentReservationId), option, now);
+}
+
+/** Whether the nights left of the stay have a room, in an allocation of its type. */
+export function fitsIn(allocation: TypeAllocation, option: StayOption, now: HotelMoment): boolean {
   const arrival = option.arrival < now.date ? now.date : option.arrival;
-  if (option.departure <= arrival) return true; // No night is left to commit.
-  const allocation = await tx.allocationOf(option.roomTypeId, now, currentReservationId);
   return canAllocate({ ...allocation, stays: [...allocation.stays, { ...option, arrival }] });
 }
 

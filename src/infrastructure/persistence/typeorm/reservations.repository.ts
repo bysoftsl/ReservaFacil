@@ -10,6 +10,7 @@ import type {
   ReservationsPort,
   ReservationsTransaction,
   StayOption,
+  WaitlistQuery,
   WaitlistRequestData,
 } from '../../../application/ports/out/reservations.port';
 import { Guest } from './entities/guest.entity';
@@ -56,9 +57,18 @@ export class TypeOrmReservationsRepository implements ReservationsPort {
     return rows.map(toChangeRequest);
   }
 
-  async findWaitlistRequest(id: string): Promise<WaitlistRequestData | null> {
-    const row = await this.dataSource.manager.findOne(WaitlistRequest, { where: { id }, relations: { guest: true } });
-    return row && toWaitlistRequest(row);
+  findWaitlistRequest(id: string): Promise<WaitlistRequestData | null> {
+    return findWaitlistRequest(this.dataSource.manager, id, false);
+  }
+
+  async listWaitlistRequests({ status, after, limit }: WaitlistQuery): Promise<WaitlistRequestData[]> {
+    const rows = await this.dataSource.manager.find(WaitlistRequest, {
+      where: { ...(status ? { status } : {}), ...(after ? { id: MoreThan(after) } : {}) },
+      relations: { guest: true },
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    return rows.map(toWaitlistRequest);
   }
 
   transaction<T>(operation: (tx: ReservationsTransaction) => Promise<T>): Promise<T> {
@@ -85,14 +95,22 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
       });
       return toReservation(await manager.save(Reservation, row));
     },
-    async createWaitlistRequest({ status, requestedAt, originalReservationId, ...stay }) {
+    async createWaitlistRequest({ status, requestedAt, originalReservationId, confirmedReservationId, ...stay }) {
       const row = manager.create(WaitlistRequest, {
         ...(await saveStay(manager, stay)),
         status,
         requestedAt: new Date(requestedAt),
         originalReservationId,
+        confirmedReservationId,
       });
       return toWaitlistRequest(await manager.save(WaitlistRequest, row));
+    },
+    findWaitlistRequest: (id) => findWaitlistRequest(manager, id, true),
+    async resolveWaitlistRequest(id, resolution) {
+      await manager.update(WaitlistRequest, id, resolution);
+      const updated = await findWaitlistRequest(manager, id, true);
+      if (updated === null) throw new Error(`The waiting request ${id} disappeared during its update.`);
+      return updated;
     },
     findReservation: (id) => findReservation(manager, id, true),
     async updateReservation(id, { arrival, departure, guests, checkedInAt, checkedOutAt, ...changes }) {
@@ -157,6 +175,19 @@ async function findReservation(manager: EntityManager, id: string, locking: bool
   return row && toReservation(row);
 }
 
+async function findWaitlistRequest(
+  manager: EntityManager,
+  id: string,
+  locking: boolean,
+): Promise<WaitlistRequestData | null> {
+  const row = await manager.findOne(WaitlistRequest, {
+    where: { id },
+    relations: { guest: true },
+    ...(locking ? { lock } : {}),
+  });
+  return row && toWaitlistRequest(row);
+}
+
 async function reload(manager: EntityManager, id: string): Promise<ReservationData> {
   const updated = await findReservation(manager, id, true);
   if (updated === null) throw new Error(`The reservation ${id} disappeared during its update.`);
@@ -197,8 +228,15 @@ function toReservation(row: Reservation): ReservationData {
 }
 
 function toWaitlistRequest(row: WaitlistRequest): WaitlistRequestData {
-  const { id, status, requestedAt, originalReservationId } = row;
-  return { id, ...toStay(row), status, requestedAt: requestedAt.toISOString(), originalReservationId };
+  const { id, status, requestedAt, originalReservationId, confirmedReservationId } = row;
+  return {
+    id,
+    ...toStay(row),
+    status,
+    requestedAt: requestedAt.toISOString(),
+    originalReservationId,
+    confirmedReservationId,
+  };
 }
 
 function toChangeRequest(row: ReservationChangeRequest): ChangeRequestData {
@@ -219,7 +257,7 @@ function toStay(row: Reservation | WaitlistRequest): Stay {
   return { ...toOption(row), guest: { fullName, identityDocument, phone, email, notes } };
 }
 
-function toOption(row: Reservation | WaitlistRequest | ReservationChangeRequest): StayOption {
+export function toOption(row: Reservation | WaitlistRequest | ReservationChangeRequest): StayOption {
   return {
     roomTypeId: row.roomTypeId,
     roomId: row.roomId,

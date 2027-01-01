@@ -1189,7 +1189,6 @@ conservarse conforme a la política de retención que se defina.
 ## 11. Preguntas abiertas
 
 - **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
-- **PA-005.** ¿Qué prioridad tiene la lista de espera, cuánto dura un aviso y cómo se gestionan varios interesados en la misma disponibilidad?
 - **PA-007.** ¿Qué reglas se aplican a los precios tras cambios posteriores a la reserva o a sus tarifas, al redondeo y a los impuestos o cargos aplicables?
 - **PA-008.** ¿Cuáles son las políticas de cancelación, reembolso, autorización de reembolsos, sobrepagos y tratamiento del saldo?
 - **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
@@ -1215,6 +1214,11 @@ conservarse conforme a la política de retención que se defina.
 - **Huésped que no ha salido (RF-018, RF-026, RF-068).** Desde las 12:30 del día de salida, su habitación no se ofrece para esa noche mientras no se registre el check-out. Las reservas ya confirmadas para esa habitación se mantienen.
 - **Habitación ocupada (RF-011, RF-012).** No puede desactivarse ni cambiar de tipo; el intento devuelve `409`.
 - **Ausencia (RF-072).** Se puede confirmar desde las 22:00 de la fecha de entrada; antes devuelve `409`.
+- **PA-005-resuelta (RF-037 a RF-040).** El orden de llegada de la lista de espera es orientativo: el personal puede confirmar cualquier solicitud. Se genera un aviso por cada solicitud que quepa, aunque compitan por la misma habitación; la primera que se confirme la obtiene. El aviso no retiene la habitación, se cierra solo cuando termina la situación que lo causó y, si esta se repite, se genera otro.
+- **Frecuencia de los avisos (RF-037, RF-068, RF-071).** El sistema los revisa cada minuto, sin duplicarlos aunque haya varias instancias.
+- **Solicitudes vencidas (RF-039).** Pasada su fecha de entrada, una solicitud en espera queda «Vencida» y no puede confirmarse.
+- **Retirar una solicitud (RF-039).** Ambos roles pueden retirar una solicitud «En espera»; queda «Retirada» y se conserva.
+- **Importe al confirmar desde la espera (RF-039, RF-046, RF-074).** Se usan las tarifas vigentes al confirmar; si falta alguna, se rechaza con `409` y la solicitud sigue en espera.
 - **Datos del huésped (RF-022).** Ambos roles pueden corregirlos mientras la reserva esté «Confirmada» o «En estancia».
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.

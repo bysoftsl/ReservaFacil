@@ -6,7 +6,7 @@ import { RoomType } from './room-type.entity';
 import { Room } from './room.entity';
 
 const restrict = { onDelete: 'RESTRICT', onUpdate: 'RESTRICT' } as const;
-const waitlistStates = ['en_espera', 'confirmada'] satisfies WaitlistState[];
+const waitlistStates = ['en_espera', 'confirmada', 'vencida', 'retirada'] satisfies WaitlistState[];
 
 @Entity({ name: 'waitlist_request' })
 @Index('ix_waitlist_guest', ['guestId'])
@@ -61,4 +61,12 @@ export class WaitlistRequest {
   @ManyToOne(() => Reservation, { nullable: true, ...restrict })
   @JoinColumn({ name: 'original_reservation_id', foreignKeyConstraintName: 'fk_waitlist_original' })
   originalReservation!: Reservation | null;
+
+  @Index('uq_waitlist_confirmed', { unique: true })
+  @Column({ name: 'confirmed_reservation_id', type: 'bigint', unsigned: true, nullable: true })
+  confirmedReservationId!: string | null;
+
+  @ManyToOne(() => Reservation, { nullable: true, ...restrict })
+  @JoinColumn({ name: 'confirmed_reservation_id', foreignKeyConstraintName: 'fk_waitlist_confirmed' })
+  confirmedReservation!: Reservation | null;
 }

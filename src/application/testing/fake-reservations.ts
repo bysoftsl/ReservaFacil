@@ -39,6 +39,9 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
   findChangeRequest = async (id: string) => this.changeRequests.find((row) => row.id === id) ?? null;
   findPendingChangeRequest = async (id: string) =>
     this.changeRequests.find((row) => row.reservationId === id && row.status === 'pendiente') ?? null;
+  listWaitlistRequests = async () => this.waitlist;
+  resolveWaitlistRequest = async (id: string, resolution: Partial<WaitlistRequestData>) =>
+    patch(this.waitlist, id, resolution);
   listReservations = async () => this.reservations;
   listChangeRequests = async () => this.changeRequests;
   findRoom = async (id: string) => (id === this.room.id ? this.room : null);

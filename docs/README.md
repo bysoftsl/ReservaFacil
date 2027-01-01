@@ -132,6 +132,21 @@ Ambos roles, en `/api/v1`. Las horas son las de `America/Guayaquil`.
 - Si el huésped no ha salido a las 12:30 del día previsto, su habitación deja de ofrecerse para esa noche hasta el check-out. Las reservas ya confirmadas para ella no cambian: hay que asignarles otra habitación o esperar la salida.
 - El check-in y la ausencia anulan el cambio pendiente de aprobación que tuviera la reserva.
 
+## Lista de espera y avisos — Tarea 12
+
+Ambos roles, en `/api/v1`. Ejecuta antes `npm run migration:run`.
+
+| Operación | Resultado |
+| --- | --- |
+| `GET /solicitudes-en-espera?status=en_espera` y `GET /solicitudes-en-espera/:id` | Solicitudes por orden de llegada |
+| `POST /solicitudes-en-espera/:id/confirmar` | `201` con la reserva y su `Location`; `409` si no hay habitación, falta una tarifa o la solicitud ya no está en espera |
+| `POST /solicitudes-en-espera/:id/retirar` | `200`; la solicitud se conserva como `retirada` |
+| `GET /avisos?status=vigente&type=disponibilidad` | Avisos; `type` también admite `salida_tardia` y `posible_ausencia` |
+
+- Una solicitud pasa a `vencida` el día siguiente a su fecha de entrada.
+- Los avisos son de solo lectura. [NoticesJob](../src/interfaces/jobs/notices.job.ts) los revisa cada minuto: abre los que faltan y cierra (`cerrado`) aquellos cuya situación terminó, así que pueden tardar hasta un minuto en reflejar un cambio.
+- Un aviso de disponibilidad no retiene la habitación: al confirmar se comprueba de nuevo.
+
 ## Stack objetivo
 
 - Node.js + NestJS

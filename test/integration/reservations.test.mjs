@@ -113,6 +113,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         status: 'en_espera',
         requestedAt: waiting.requestedAt,
         originalReservationId: null,
+        confirmedReservationId: null,
       });
       assert.ok(Math.abs(Date.now() - Date.parse(waiting.requestedAt)) < 60000);
       assert.deepEqual((await request('GET', `/solicitudes-en-espera/${waiting.id}`, reception)).body, waiting);
