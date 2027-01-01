@@ -1,0 +1,239 @@
+import { beforeEach, describe, expect, it } from '@jest/globals';
+import { HttpException } from '@nestjs/common';
+import { planStayTransition, RoomState } from '../../domain/stay-state-machine';
+import type {
+  InventoryPort,
+  InventoryTransaction,
+  InventoryWrite,
+  RoomBlockData,
+  RoomData,
+  RoomTypeData,
+} from '../ports/out/inventory.port';
+import { ChangeStayStateUseCase } from './change-stay-state.use-case';
+import { InventoryService } from './inventory.service';
+
+// In-memory port that counts writes, so every rejection can also prove that nothing was saved.
+class FakeInventory implements InventoryPort {
+  types = new Map<string, RoomTypeData>();
+  rooms = new Map<string, RoomData>();
+  blocks = new Map<string, RoomBlockData>();
+  writes = 0;
+  private nextId = 100;
+
+  transaction<T>(operation: (inventory: InventoryTransaction) => Promise<T>): Promise<T> {
+    return operation(this);
+  }
+  findRoomType = async (id: string) => this.types.get(id) ?? null;
+  findRoom = async (id: string) => this.rooms.get(id) ?? null;
+  findBlock = async (id: string) => this.blocks.get(id) ?? null;
+  listRoomTypes = async () => [...this.types.values()];
+  listRooms = async () => [...this.rooms.values()];
+  roomsWithType = async (id: string) => [...this.rooms.values()].filter((room) => room.roomTypeId === id);
+  saveRoomType = async (data: InventoryWrite<RoomTypeData>) => this.save(this.types, data);
+  saveRoom = async (data: InventoryWrite<RoomData>) => this.save(this.rooms, data);
+  saveBlock = async (data: InventoryWrite<RoomBlockData>) => this.save(this.blocks, data);
+
+  private save<T extends { id: string }>(store: Map<string, T>, data: InventoryWrite<T>): T {
+    this.writes += 1;
+    const row = { ...data, id: data.id ?? String(this.nextId++) } as T;
+    store.set(row.id, row);
+    return row;
+  }
+}
+
+const type: RoomTypeData = { id: '1', name: 'Doble', description: 'Dos camas', maxCapacity: 4, active: true };
+const room: RoomData = {
+  id: '10',
+  number: '101',
+  roomTypeId: '1',
+  capacity: 2,
+  location: 'Planta 1',
+  description: 'Vista al rio',
+  active: true,
+  operationalState: RoomState.Ready,
+};
+const block: RoomBlockData = { id: '20', roomId: '10', startsOn: '2027-01-10', endsOn: '2027-01-12', releasedAt: null };
+const newRoom = {
+  number: '102',
+  roomTypeId: '1',
+  capacity: 2,
+  location: 'Planta 1',
+  operationalState: RoomState.Ready,
+};
+
+describe('InventoryService', () => {
+  let store: FakeInventory;
+  let service: InventoryService; // As in production: the operations that depend on RF-065 are disabled.
+  let unlocked: InventoryService;
+
+  beforeEach(() => {
+    store = new FakeInventory();
+    store.types.set(type.id, type);
+    store.rooms.set(room.id, room);
+    store.blocks.set(block.id, block);
+    const transitions = new ChangeStayStateUseCase({ validateTransition: planStayTransition });
+    service = new InventoryService(store, false, transitions);
+    unlocked = new InventoryService(store, true, transitions);
+  });
+
+  async function expectRejection(operation: Promise<unknown>, status: number, message?: RegExp): Promise<void> {
+    const error = await operation.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(status);
+    if (message) expect((error as HttpException).message).toMatch(message);
+    expect(store.writes).toBe(0);
+  }
+
+  describe('room types', () => {
+    it('creates an active type (RF-007)', async () => {
+      await expect(service.createRoomType({ name: 'Suite', maxCapacity: 3 })).resolves.toMatchObject({
+        name: 'Suite',
+        description: null,
+        maxCapacity: 3,
+        active: true,
+      });
+    });
+
+    it('changes only the submitted fields (RF-008)', async () => {
+      await expect(service.updateRoomType('1', { name: 'Doble superior' })).resolves.toEqual({
+        ...type,
+        name: 'Doble superior',
+      });
+      await expect(service.updateRoomType('1', { description: null })).resolves.toMatchObject({ description: null });
+    });
+
+    it('allows raising the capacity but never below that of its rooms', async () => {
+      await expect(service.updateRoomType('1', { maxCapacity: 5 })).resolves.toMatchObject({ maxCapacity: 5 });
+      store.writes = 0;
+      await expectRejection(unlocked.updateRoomType('1', { maxCapacity: 1 }), 422);
+      await expect(unlocked.updateRoomType('1', { maxCapacity: 2 })).resolves.toMatchObject({ maxCapacity: 2 });
+    });
+  });
+
+  it('deactivates a type only when none of its rooms is active', async () => {
+    await expectRejection(unlocked.updateRoomType('1', { active: false }), 409, /habitaciones activas/);
+    store.rooms.set('10', { ...room, active: false });
+    await expect(unlocked.updateRoomType('1', { active: false })).resolves.toMatchObject({ active: false });
+  });
+
+  describe('rooms', () => {
+    it('does not change the operational state of an inactive room', async () => {
+      store.rooms.set('10', { ...room, active: false });
+      await expectRejection(
+        service.changeRoomState('10', 'administrador', RoomState.PendingCleaning),
+        409,
+        /desactivada/,
+      );
+    });
+
+    it('registers a room with its data (RF-010)', async () => {
+      await expect(service.createRoom('administrador', newRoom)).resolves.toMatchObject({
+        ...newRoom,
+        description: null,
+        active: true,
+      });
+    });
+
+    it.each([RoomState.Occupied, RoomState.OutOfService])('rejects "%s" as initial state (CA-095)', (state) =>
+      expectRejection(service.createRoom('administrador', { ...newRoom, operationalState: state }), 422),
+    );
+
+    it('accepts the capacity of the type and rejects one more guest', async () => {
+      await expectRejection(service.createRoom('administrador', { ...newRoom, capacity: 5 }), 422);
+      await expectRejection(service.updateRoom('10', { capacity: 5 }), 422);
+      await expect(service.createRoom('administrador', { ...newRoom, capacity: 4 })).resolves.toMatchObject({
+        capacity: 4,
+      });
+    });
+
+    it('rejects an unknown or inactive type', async () => {
+      await expectRejection(service.createRoom('administrador', { ...newRoom, roomTypeId: '9' }), 404);
+      store.types.set('1', { ...type, active: false });
+      await expectRejection(service.createRoom('administrador', newRoom), 409);
+    });
+
+    it('changes only the submitted fields and never the operational state (RF-011)', async () => {
+      await expect(service.updateRoom('10', { description: 'Renovada' })).resolves.toEqual({
+        ...room,
+        description: 'Renovada',
+      });
+      const smuggled = { location: 'Planta 2', operationalState: RoomState.Occupied };
+      await expect(service.updateRoom('10', smuggled)).resolves.toMatchObject({
+        location: 'Planta 2',
+        operationalState: RoomState.Ready,
+      });
+    });
+
+    it('follows the cleaning cycle and rejects shortcuts (RF-014, CA-014, CA-091)', async () => {
+      await expectRejection(service.changeRoomState('10', 'recepcionista', RoomState.Occupied), 409);
+      for (const state of [RoomState.PendingCleaning, RoomState.Cleaning, RoomState.Ready]) {
+        await expect(service.changeRoomState('10', 'recepcionista', state)).resolves.toEqual({
+          ...room,
+          operationalState: state,
+        });
+      }
+    });
+  });
+
+  describe('operations waiting for RF-065', () => {
+    it.each<[string, (inventory: InventoryService) => Promise<unknown>]>([
+      ['deactivating a type', (inventory) => inventory.updateRoomType('2', { active: false })],
+      ['reducing the capacity of a type', (inventory) => inventory.updateRoomType('1', { maxCapacity: 3 })],
+      ['deactivating a room', (inventory) => inventory.updateRoom('10', { active: false })],
+      ['reducing the capacity of a room', (inventory) => inventory.updateRoom('10', { capacity: 1 })],
+      ['moving a room to another type', (inventory) => inventory.updateRoom('10', { roomTypeId: '2' })],
+      ['blocking a room', (inventory) => inventory.createBlock('10', { startsOn: '2027-02-01' })],
+      ['editing a block', (inventory) => inventory.updateBlock('20', { endsOn: null })],
+    ])('%s is rejected without writing, and works once enabled', async (_name, operation) => {
+      store.types.set('2', { ...type, id: '2', name: 'Suite' });
+      await expectRejection(operation(service), 409, /RF-065/);
+      await operation(unlocked);
+      expect(store.writes).toBe(1);
+    });
+  });
+
+  describe('blocks', () => {
+    it('creates dated and indefinite blocks (RF-015, RF-016)', async () => {
+      await expect(unlocked.createBlock('10', { startsOn: '2027-02-01', endsOn: '2027-02-02' })).resolves.toMatchObject(
+        { roomId: '10', startsOn: '2027-02-01', endsOn: '2027-02-02', releasedAt: null },
+      );
+      await expect(unlocked.createBlock('10', { startsOn: '2027-03-01' })).resolves.toMatchObject({ endsOn: null });
+    });
+
+    it('allows overlapping blocks, each released on its own', async () => {
+      const second = await unlocked.createBlock('10', { startsOn: '2027-01-11', endsOn: '2027-01-15' });
+      await service.releaseBlock('20');
+      await expect(service.getBlock(second.id)).resolves.toMatchObject({ releasedAt: null });
+    });
+
+    it.each(['2027-02-01', '2027-01-31'])('rejects the end %s for a block starting on 2027-02-01', (endsOn) =>
+      expectRejection(unlocked.createBlock('10', { startsOn: '2027-02-01', endsOn }), 422),
+    );
+
+    it('validates an edit against the stored dates', () =>
+      expectRejection(unlocked.updateBlock('20', { startsOn: '2027-01-12' }), 422));
+
+    it('releases a block keeping its history, and does not edit it afterwards (RF-017)', async () => {
+      await service.releaseBlock('20');
+      const released = await service.getBlock('20');
+      expect(released).toEqual({ ...block, releasedAt: expect.any(String) });
+      store.writes = 0;
+      await expectRejection(unlocked.updateBlock('20', { endsOn: null }), 409);
+    });
+  });
+
+  it.each<[string, (inventory: InventoryService) => Promise<unknown>]>([
+    ['getRoomType', (inventory) => inventory.getRoomType('9')],
+    ['getRoom', (inventory) => inventory.getRoom('9')],
+    ['getBlock', (inventory) => inventory.getBlock('9')],
+    ['updateRoomType', (inventory) => inventory.updateRoomType('9', {})],
+    ['updateRoom', (inventory) => inventory.updateRoom('9', {})],
+    ['changeRoomState', (inventory) => inventory.changeRoomState('9', 'administrador', RoomState.Cleaning)],
+    ['createBlock', (inventory) => inventory.createBlock('9', { startsOn: '2027-02-01' })],
+    ['updateBlock', (inventory) => inventory.updateBlock('9', {})],
+    ['releaseBlock', (inventory) => inventory.releaseBlock('9')],
+  ])('%s answers 404 for an unknown id', (_name, operation) => expectRejection(operation(unlocked), 404));
+});

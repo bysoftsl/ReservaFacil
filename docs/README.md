@@ -38,16 +38,19 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 
 | Recurso | Operaciones |
 | --- | --- |
+| `/usuarios` | `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` (solo Administración) |
 | `/tipos-habitacion` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` |
 | `/habitaciones` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar`; `PATCH /:id/estado-operativo` |
 | Bloqueos | `POST /habitaciones/:id/bloqueos`; `GET/PATCH/DELETE /bloqueos/:id` |
 
 - Administración realiza las escrituras. Recepción puede usar los `GET` y cambiar el estado operativo. Login y `/health` siguen siendo públicos. Los guards comprueban también que la cuenta continúe activa y que su rol coincida con el JWT.
+- Usuarios: `{"username":"recepcion1","password":"<12 caracteres o más>","role":"recepcionista"}`. El `PATCH` admite los mismos campos y `active`; las respuestas nunca incluyen la contraseña ni su hash. Cambiar el rol o desactivar la cuenta invalida sus tokens. No se puede desactivar ni quitar el rol al último administrador activo (`409`).
+- El nombre de un tipo es único (`409` si se repite).
 - Tipos: `{"name":"Doble","maxCapacity":2,"description":"Dos camas"}`. Habitaciones: `{"number":"101","roomTypeId":"1","capacity":2,"location":"Planta 1","operationalState":"lista_para_ocupar"}`. Los identificadores son cadenas, las capacidades enteros positivos y `description` admite `null`.
 - El `PATCH` ordinario no acepta `operationalState`. Su endpoint específico recibe `{"operationalState":"pendiente_de_limpieza"}`; la máquina de estados valida la transición y un rechazo devuelve `409` sin cambios. Un estado inicial prohibido devuelve `422`. La capacidad de una habitación no puede superar la del tipo.
 - Bloqueos: `{"startsOn":"2027-01-10","endsOn":"2027-01-12"}` representa `[inicio, fin)`; omitir `endsOn` o enviarlo como `null` crea un bloqueo indefinido. Fechas inválidas: `400`; fin no posterior al inicio: `422`. `DELETE` registra `releasedAt`, conserva el historial y devuelve `204`.
 - Las altas devuelven `201` con `Location`. Los listados aceptan `limit` (1–100, por defecto 25) y `cursor`; devuelven `{items,nextCursor}` en orden de ID ascendente. Un cursor no puede reutilizarse en otra colección.
-- **RF-065 pendiente:** bloqueos nuevos y su edición, desactivaciones, reducciones de capacidad y cambios de tipo de una habitación devuelven `409` por defecto. `PATCH ... {"active":true}` permite reactivar; desactivar no borra ni cambia el estado operativo. No hay cascada de desactivación del tipo sobre sus habitaciones.
+- **RF-065 pendiente:** bloqueos nuevos y su edición, desactivaciones, reducciones de capacidad y cambios de tipo de una habitación devuelven `409` por defecto. `PATCH ... {"active":true}` permite reactivar; desactivar no borra ni cambia el estado operativo. Un tipo con habitaciones activas no se puede desactivar, y una habitación desactivada no admite cambios de estado operativo (`409`). Los bloqueos de una habitación pueden solaparse.
 - **Solo para pruebas aisladas:** `NODE_ENV=test` junto con `INVENTORY_TEST_WRITES=true` habilita las operaciones pendientes para probar su persistencia. La aplicación rechaza esta opción fuera de `test`. No habilita RF-065 ni debe usarse con reservas reales; la simulación de compromisos se implementará en la Tarea 8.
 - Las escrituras adquieren primero `availability_guard.id=1` en una transacción `REPEATABLE READ`; el estado se lee bloqueado y se guarda en la misma transacción. Si falta la fila de control, la operación falla sin escribir.
 

@@ -63,6 +63,12 @@ export class InventoryService {
       if ((current.active && !updated.active) || updated.maxCapacity < current.maxCapacity) {
         this.assertRestrictedWrites();
       }
+      if (current.active && !updated.active) {
+        const rooms = await tx.roomsWithType(id);
+        if (rooms.some((room) => room.active)) {
+          throw new ConflictException('No se puede desactivar un tipo con habitaciones activas.');
+        }
+      }
       if (updated.maxCapacity < current.maxCapacity) {
         const rooms = await tx.roomsWithType(id);
         if (rooms.some((room) => room.capacity > updated.maxCapacity)) {
@@ -127,6 +133,7 @@ export class InventoryService {
   changeRoomState(id: string, role: StaffRole, target: RoomState): Promise<RoomData> {
     return this.inventory.transaction(async (tx) => {
       const room = requireRecord(await tx.findRoom(id), 'Habitacion');
+      if (!room.active) throw new ConflictException('La habitacion esta desactivada.');
       const result = this.transitions.execute(role, {
         action: 'change-room-state',
         room: room.operationalState,

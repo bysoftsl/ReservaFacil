@@ -64,18 +64,21 @@ class InventoryStore implements InventoryTransaction {
   }
 
   async saveRoomType(data: InventoryWrite<RoomTypeData>): Promise<RoomTypeData> {
-    return toRoomType(await this.manager.save(RoomType, this.manager.create(RoomType, data)));
+    return toRoomType(
+      await rejectDuplicates(
+        this.manager.save(RoomType, this.manager.create(RoomType, data)),
+        'Ya existe un tipo de habitacion con ese nombre.',
+      ),
+    );
   }
 
   async saveRoom(data: InventoryWrite<RoomData>): Promise<RoomData> {
-    try {
-      return toRoom(await this.manager.save(Room, this.manager.create(Room, data)));
-    } catch (error: unknown) {
-      if (error instanceof QueryFailedError && error.driverError.code === 'ER_DUP_ENTRY') {
-        throw new ConflictException('Ya existe una habitacion con ese numero.');
-      }
-      throw error;
-    }
+    return toRoom(
+      await rejectDuplicates(
+        this.manager.save(Room, this.manager.create(Room, data)),
+        'Ya existe una habitacion con ese numero.',
+      ),
+    );
   }
 
   async saveBlock(data: InventoryWrite<RoomBlockData>): Promise<RoomBlockData> {
@@ -102,6 +105,17 @@ export class TypeOrmInventoryRepository extends InventoryStore implements Invent
       if (!guard) throw new Error('The inventory guard row (id=1) is missing.');
       return operation(new InventoryStore(manager, true));
     });
+  }
+}
+
+async function rejectDuplicates<T>(write: Promise<T>, message: string): Promise<T> {
+  try {
+    return await write;
+  } catch (error: unknown) {
+    if (error instanceof QueryFailedError && error.driverError.code === 'ER_DUP_ENTRY') {
+      throw new ConflictException(message);
+    }
+    throw error;
   }
 }
 
