@@ -55,17 +55,20 @@ export async function confirmStay(
   { arrival, departure, guests, roomTypeId, roomId, guest }: StayOption & { guest: GuestData },
 ): Promise<ReservationData> {
   const stay = { arrival, departure, guests, roomTypeId, roomId, guest };
-  const baseAmountUsd = await priceOf(tx, stay);
+  const price = await priceOf(tx, stay);
   const transition = transitions.execute(role, { action: 'confirm-reservation', reservation: null });
   if (!transition.ok || transition.changes.reservation === undefined) {
     throw new ConflictException('No se puede confirmar la reserva.');
   }
-  return tx.createReservation({
+  const reservation = await tx.createReservation({
     ...stay,
     status: transition.changes.reservation,
-    baseAmountUsd,
+    baseAmountUsd: price.baseAmountUsd,
+    totalUsd: price.totalUsd,
     cancellationReason: null,
     checkedInAt: null,
     checkedOutAt: null,
   });
+  await tx.addPrice(reservation.id, price);
+  return reservation;
 }

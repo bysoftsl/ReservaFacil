@@ -41,6 +41,7 @@ describe('ReservationsService', () => {
         roomId: '10',
         status: 'confirmada',
         baseAmountUsd: '220.00',
+        totalUsd: '220.00',
         cancellationReason: null,
         checkedInAt: null,
         checkedOutAt: null,

@@ -97,11 +97,12 @@ describe('RoomRatesService', () => {
   it('calculates with the rates of the requested type only', async () => {
     await service.createRange(range);
     await service.create({ ...rate, roomTypeId: '2' });
-    await expect(service.calculateBase('1', '2027-05-10', '2027-05-12')).resolves.toEqual({
+    await expect(service.calculatePrice('1', '2027-05-10', '2027-05-12', [])).resolves.toMatchObject({
       ok: true,
       baseAmountUsd: '181.00',
+      totalUsd: '181.00',
     });
-    await expect(service.calculateBase('2', '2027-05-10', '2027-05-12')).resolves.toEqual({
+    await expect(service.calculatePrice('2', '2027-05-10', '2027-05-12', [])).resolves.toEqual({
       ok: false,
       problems: [{ night: '2027-05-11', reason: 'tarifa_ausente' }],
     });

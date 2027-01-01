@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { calculateBaseAmount } from '../../domain/pricing/base-amount';
+import { calculateStayPrice } from '../../domain/pricing/stay-price';
+import type { StayPrice } from '../../domain/pricing/stay-price';
 import { canAllocate } from '../../domain/reservation/allocation';
 import type { TypeAllocation } from '../../domain/reservation/allocation';
 import type { HotelMoment } from '../../domain/reservation/hotel-moment';
@@ -53,10 +54,12 @@ export function fitsIn(allocation: TypeAllocation, option: StayOption, now: Hote
   return canAllocate({ ...allocation, stays: [...allocation.stays, { ...option, arrival }] });
 }
 
-/** RF-046 and RF-074: the amount with the rates in force, or a conflict that names the nights. */
-export async function priceOf(tx: ReservationsTransaction, option: StayOption): Promise<string> {
+/** RF-046, RF-048 and RF-074: the price with the rates, charges and taxes in force, or a conflict that names the nights. */
+export async function priceOf(tx: ReservationsTransaction, option: StayOption): Promise<StayPrice> {
   const { roomTypeId, arrival, departure } = option;
-  const price = calculateBaseAmount(arrival, departure, await tx.ratesOf(roomTypeId, arrival, departure));
+  const rates = await tx.ratesOf(roomTypeId, arrival, departure);
+  const price = calculateStayPrice(arrival, departure, rates, await tx.activePricingRules());
   if (!price.ok) throw new RateProblemException(roomTypeId, price.problems);
-  return price.baseAmountUsd;
+  const { nights, baseAmountUsd, concepts, totalUsd } = price;
+  return { nights, baseAmountUsd, concepts, totalUsd };
 }

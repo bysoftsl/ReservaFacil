@@ -147,6 +147,23 @@ Ambos roles, en `/api/v1`. Ejecuta antes `npm run migration:run`.
 - Los avisos son de solo lectura. [NoticesJob](../src/interfaces/jobs/notices.job.ts) los revisa cada minuto: abre los que faltan y cierra (`cerrado`) aquellos cuya situación terminó, así que pueden tardar hasta un minuto en reflejar un cambio.
 - Un aviso de disponibilidad no retiene la habitación: al confirmar se comprueba de nuevo.
 
+## Impuestos, cargos y total — Tarea 13
+
+Ejecuta antes `npm run migration:run`. **No hay ningún impuesto configurado de fábrica**: hasta crearlos, el total es igual al importe base.
+
+| Operación en `/api/v1` | Rol |
+| --- | --- |
+| `GET`, `POST /impuestos-y-cargos`; `GET`, `PATCH /impuestos-y-cargos/:id` | Administración |
+| `GET /reservas/:id/importes`, con cada cálculo de la reserva y su desglose | Ambos |
+
+Ejemplo con valores ficticios: `{"kind":"impuesto","name":"Impuesto de ejemplo","mode":"porcentaje","value":"10","appliesToCharges":true}`.
+
+- `kind` es `impuesto` o `cargo` y no se puede cambiar después. `mode` es `porcentaje`, `fijo_por_estancia` o `fijo_por_noche`, y `value` es el porcentaje o el importe en USD, como texto.
+- `appliesToCharges` solo vale para impuestos porcentuales: los calcula sobre el importe base más los cargos.
+- Para dejar de aplicar un concepto, envía `{"active":false}`.
+- Cada concepto se redondea a centavos antes de sumarlo. Las reservas muestran `totalUsd`, y la disponibilidad, `concepts` y `totalUsd`.
+- Cambiar la configuración no altera las reservas existentes. El importe se recalcula solo al cambiar sus fechas o su tipo.
+
 ## Stack objetivo
 
 - Node.js + NestJS

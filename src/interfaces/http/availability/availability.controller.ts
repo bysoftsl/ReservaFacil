@@ -49,6 +49,8 @@ export class AvailabilityController {
           description,
         })),
         baseAmountUsd: price.ok ? price.baseAmountUsd : null,
+        concepts: price.ok ? price.concepts : [],
+        totalUsd: price.ok ? price.totalUsd : null,
         currency: 'USD',
         rateProblems: price.ok ? [] : price.problems,
       })),

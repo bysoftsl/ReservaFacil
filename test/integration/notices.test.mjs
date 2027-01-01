@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { NoticesService } from '../../dist/application/use-cases/notices.service.js';
 import { HotelCalendarAdapter } from '../../dist/infrastructure/adapters/time/hotel-calendar.adapter.js';
 import { Notice } from '../../dist/infrastructure/persistence/typeorm/entities/notice.entity.js';
+import { ReservationPriceLine } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price-line.entity.js';
+import { ReservationPrice } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price.entity.js';
 import { Reservation } from '../../dist/infrastructure/persistence/typeorm/entities/reservation.entity.js';
 import { RoomRate } from '../../dist/infrastructure/persistence/typeorm/entities/room-rate.entity.js';
 import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/room.entity.js';
@@ -65,7 +67,12 @@ test('waiting list and notices (task 12)', { timeout: 60000 }, async (t) => {
   const scenario = (name, run) =>
     t.test(name, async () => {
       at('01', '10:00');
-      for (const repository of [notices, waitlist, reservations]) {
+      for (const repository of [
+        notices,
+        waitlist,
+        ...[ReservationPriceLine, ReservationPrice].map((entity) => source.getRepository(entity)),
+        reservations,
+      ]) {
         await repository.createQueryBuilder().delete().execute();
       }
       await rooms.update(room.id, { operationalState: 'lista_para_ocupar' });
@@ -147,6 +154,7 @@ test('waiting list and notices (task 12)', { timeout: 60000 }, async (t) => {
       guest: waiting.guest,
       status: 'confirmada',
       baseAmountUsd: '200.00',
+      totalUsd: '200.00',
       cancellationReason: null,
       checkedInAt: null,
       checkedOutAt: null,

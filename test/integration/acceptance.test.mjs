@@ -453,11 +453,17 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
 
   await t.test('CA-046, CA-090: the base amount uses the stored rates and names the nights without one', async () => {
     const service = app.get(RoomRatesService);
-    assert.deepEqual(await service.calculateBase(type.id, '2090-05-10', '2090-05-12'), {
+    assert.deepEqual(await service.calculatePrice(type.id, '2090-05-10', '2090-05-12', []), {
       ok: true,
+      nights: [
+        { night: '2090-05-10', amountUsd: '100.00' },
+        { night: '2090-05-11', amountUsd: '120.00' },
+      ],
       baseAmountUsd: '220.00',
+      concepts: [],
+      totalUsd: '220.00',
     });
-    assert.deepEqual(await service.calculateBase(type.id, '2090-05-13', '2090-05-15'), {
+    assert.deepEqual(await service.calculatePrice(type.id, '2090-05-13', '2090-05-15', []), {
       ok: false,
       problems: [{ night: '2090-05-14', reason: 'tarifa_ausente' }],
     });
@@ -493,6 +499,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
       departureOn,
       guestCount: 2,
       baseAmountUsd: '1.00',
+      totalUsd: '1.00',
       status,
     });
   const summary = ({ body }) =>
@@ -526,6 +533,8 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
             description,
           })),
           baseAmountUsd: null,
+          concepts: [],
+          totalUsd: null,
           currency: 'USD',
           rateProblems: [
             { night: '2090-05-10', reason: 'tarifa_ausente' },

@@ -1189,7 +1189,6 @@ conservarse conforme a la política de retención que se defina.
 ## 11. Preguntas abiertas
 
 - **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
-- **PA-007.** ¿Qué reglas se aplican a los precios tras cambios posteriores a la reserva o a sus tarifas, al redondeo y a los impuestos o cargos aplicables?
 - **PA-008.** ¿Cuáles son las políticas de cancelación, reembolso, autorización de reembolsos, sobrepagos y tratamiento del saldo?
 - **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
@@ -1204,10 +1203,17 @@ conservarse conforme a la política de retención que se defina.
 - **Disponibilidad (RF-018).** El tipo es opcional. La respuesta muestra, por tipo, las habitaciones libres, cuántas reservas más se pueden aceptar y el importe base; si falta una tarifa, indica las noches sin precio. Se rechazan con `422` las entradas pasadas y las estancias de más de 90 noches.
 - **Inicio de un bloqueo (RF-015, RF-016).** No puede ser una fecha pasada.
 - **Alta de reservas (RF-019, RF-020, RF-022, RF-030, RF-074).** Cada reserva o solicitud guarda su propia copia de los datos del titular. El documento de identidad es texto libre, para admitir pasaportes extranjeros. Si no hay habitación, la solicitud pasa a la lista de espera aunque falten tarifas; las tarifas se exigen al confirmar.
-- **Importe base de la reserva (RF-046).** Se guarda al confirmar y los cambios posteriores de tarifa no lo alteran. El resto de PA-007 sigue abierto.
+- **Importe base de la reserva (RF-046).** Se guarda al confirmar y los cambios posteriores de tarifa no lo alteran.
 - **PA-004-resuelta (RF-032 a RF-035).** Al rechazar un cambio, la solicitud queda «Rechazada» y la reserva no cambia. Cada reserva admite como máximo un cambio pendiente, que queda «Anulado» si la reserva se modifica, se cancela o deja de estar confirmada.
-- **Importe al modificar (RF-029, RF-046).** Se recalcula con las tarifas vigentes solo si cambian las fechas o el tipo.
+- **Importe al modificar (RF-029, RF-046, RF-048).** Se recalcula, con las tarifas, los impuestos y los cargos vigentes, solo si cambian las fechas o el tipo. Se conservan los cálculos anteriores.
 - **Huésped alojado (RF-070).** En una reserva «En estancia» solo se puede cambiar la fecha de salida, y solo si hay disponibilidad; en otro caso se rechaza con `409`.
+- **PA-007-resuelta (RF-047, RF-048).**
+  - Cada impuesto o cargo es un porcentaje (mayor que 0 y hasta 100), un importe fijo por estancia o un importe fijo por noche. Su nombre es único.
+  - Los cargos porcentuales se calculan sobre el importe base. Cada impuesto porcentual indica si se calcula solo sobre el importe base o también sobre los cargos; nunca sobre otros impuestos.
+  - Cada concepto se redondea a centavos, con medio centavo hacia arriba, antes de sumarlo.
+  - Se aplican todos los conceptos activos, a todos los tipos de habitación. Se activan o desactivan sin fechas programadas.
+  - Los cambios de configuración no alteran las reservas existentes. El total de las reservas anteriores a esta función es su importe base.
+  - El sistema no incluye ningún impuesto de fábrica. Sin configuración, el total es igual al importe base. Los valores reales debe confirmarlos un responsable contable.
 - **Cancelación (RF-036).** El motivo es un texto opcional.
 - **Check-in anticipado (RF-066).** Antes de las 15:00 la petición debe indicar expresamente que se autoriza; sin esa indicación se rechaza con `409`.
 - **Check-out (RF-043, RF-069, RF-070).** Se admite el mismo día de la entrada y también después de la salida prevista. No cambia las fechas ni el importe, no amplía la estancia y no genera cargos automáticos.

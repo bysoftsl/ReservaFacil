@@ -1,4 +1,5 @@
 import type { NightlyRate } from '../../../domain/pricing/base-amount';
+import type { PricingRule, StayPrice } from '../../../domain/pricing/stay-price';
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
 import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
 import type { ReservationState, RoomState } from '../../../domain/stay-state-machine';
@@ -32,10 +33,20 @@ export interface ReservationData extends RequestedStay {
   status: ReservationState;
   /** Amount calculated when the reservation was confirmed; later rate changes do not alter it. */
   baseAmountUsd: string;
+  /** Base amount plus the charges and taxes in force at that moment. */
+  totalUsd: string;
   cancellationReason: string | null;
   /** ISO 8601 instants in UTC. */
   checkedInAt: string | null;
   checkedOutAt: string | null;
+}
+
+/** One of the calculations accepted for a reservation. None is ever modified; the last one is in force. */
+export interface PriceVersionData extends StayPrice {
+  id: string;
+  version: number;
+  /** ISO 8601 instant in UTC. */
+  createdAt: string;
 }
 
 export type WaitlistState = 'en_espera' | 'confirmada' | 'vencida' | 'retirada';
@@ -81,6 +92,9 @@ export interface ReservationsTransaction {
   /** Leaves out the nights of `exceptReservationId`, when the reservation being changed must not compete with itself. */
   allocationOf(roomTypeId: string, now: HotelMoment, exceptReservationId?: string): Promise<TypeAllocation>;
   ratesOf(roomTypeId: string, from: string, to: string): Promise<NightlyRate[]>;
+  activePricingRules(): Promise<PricingRule[]>;
+  /** Adds the next version of the price of the reservation. */
+  addPrice(reservationId: string, price: StayPrice): Promise<void>;
   createReservation(data: Omit<ReservationData, 'id'>): Promise<ReservationData>;
   createWaitlistRequest(data: Omit<WaitlistRequestData, 'id'>): Promise<WaitlistRequestData>;
   findWaitlistRequest(id: string): Promise<WaitlistRequestData | null>;
@@ -107,6 +121,7 @@ export interface ReservationsPort {
   listChangeRequests(query: ChangeRequestQuery): Promise<ChangeRequestData[]>;
   findChangeRequest(id: string): Promise<ChangeRequestData | null>;
   findReservation(id: string): Promise<ReservationData | null>;
+  listPrices(reservationId: string, page: InventoryPageRequest): Promise<PriceVersionData[]>;
   findWaitlistRequest(id: string): Promise<WaitlistRequestData | null>;
   /** Acquires the hotel inventory guard before reading or writing, and rolls back on failure. */
   transaction<T>(operation: (tx: ReservationsTransaction) => Promise<T>): Promise<T>;

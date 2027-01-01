@@ -57,7 +57,7 @@ Migraciones versionadas, `synchronize: false` y `utf8mb4`. Identificadores `BIGI
 | `waitlist_request` | FK a huésped, tipo y habitación solicitada opcional; fechas, cantidad, estado y FK opcional a la reserva original y a la confirmada. La relación hacia la reserva confirmada no puede duplicarse; la confirmación se valida y persiste atómicamente. |
 | `notice` | Tipo (`disponibilidad`, `salida_tardia`, `posible_ausencia`), instantes de apertura y cierre, clave de deduplicación única mientras está vigente y FK a **una sola** entidad: solicitud en espera o reserva, según tipo. No incluye acciones de marcado por el usuario. |
 | `room_rate` | `room_type_id` FK, `night DATE`, `amount_usd DECIMAL(13,2)`, `UNIQUE (room_type_id, night)`. Un rango de carga, si se incorpora, se descompone en noches y se escribe atómicamente. |
-| `pricing_rule` | Configuración de impuesto o cargo, vigencia, modalidad fija o porcentual según lo acordado en PA-007; monto `DECIMAL(13,2)` o tasa `DECIMAL(9,6)` sin coma flotante. Solo Administración escribe. |
+| `pricing_rule` | Impuesto o cargo con nombre único, modalidad (porcentaje, fijo por estancia o fijo por noche), `value DECIMAL(19,6)` (porcentaje o importe según la modalidad), si se calcula sobre los cargos y estado activo. Solo Administración escribe. |
 | `reservation_price` / `reservation_price_line` | Versión de cálculo por reserva (`UNIQUE (reservation_id, version)`), subtotal y total; líneas con la noche o concepto aplicado y el importe exacto. Guardar los valores usados, no solo referencias a una tarifa editable. |
 | `payment_movement` | `reservation_id` y `recorded_by` como FK; tipo de movimiento (`anticipo`, `pago_parcial`, `pago_completo`, `reembolso`), `amount_usd DECIMAL(13,2)` positivo y fecha de registro. Registrar no equivale a ejecutar ni autorizar el pago o reembolso. |
 | `audit_event` | Fecha, acción, resultado, `actor_id NULL`, tipo e ID del recurso cuando se conozcan, y `request_id CHAR(36) NULL`. Solo inserción desde el sistema y lectura administrativa. Índice `(occurred_at, id)` para el cursor. |
@@ -69,10 +69,10 @@ Los intervalos son `[entrada, salida)` en `America/Guayaquil`. El solapamiento s
 
 Para RF-026, conservar las asignaciones fijas y resolver las reservas sin habitación junto con la nueva solicitud o cambio. Con 20 habitaciones, empezar con búsqueda exacta con retroceso: elegir primero la reserva con menos habitaciones candidatas, usar una sola habitación por estancia y descartar candidatos si sus noches chocan con bloqueos o asignaciones. Incluir los compromisos conectados por solapamiento y compatibilidad aunque caigan fuera del intervalo inicial. Un conteo libre por noche o una asignación voraz no prueba que la estancia completa sea factible. Usar la misma regla al simular cambios de inventario (RF-065).
 
-### Tarifas y PA-007
+### Tarifas, impuestos y cargos
 
 - **Resuelto (RF-046 / RF-074):** exactamente una tarifa por noche y tipo. Si falta una o se detectan varias, devolver `409` con el tipo y las noches afectadas; no calcular un importe parcial, usar una tarifa de respaldo, cambiar una reserva existente ni crear una solicitud en espera por ese error. La unicidad impide nuevos solapamientos; probar también el rechazo a datos inconsistentes en el dominio y el rechazo de duplicados en la base.
-- **Propuesta a validar en PA-007:** almacenar una versión inmutable para cada cálculo aceptado. Cambiar el catálogo no alteraría importes ya guardados; cuando se acuerde recalcular un cambio de reserva se generaría otra versión. Antes de exponer el cálculo fiscal definitivo, decidir qué cambios recalculan, qué tarifas se aplican entonces, si los conceptos son por noche o por estancia, la base de cálculo, el orden y el punto y modo de redondeo. No aceptar implícitamente impuesto cero ni fijar reglas fiscales por defecto.
+- **Resuelto (PA-007):** `reservation_price` guarda una versión inmutable por cada cálculo aceptado, con sus noches y conceptos. Cambiar tarifas o configuración no altera los importes guardados; recalcular una reserva añade otra versión. Las reglas de cálculo están en la especificación.
 
 ## 3. Contrato de API para OpenAPI
 
@@ -102,7 +102,8 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | `GET /avisos` | Ambos | `200` lista paginada; sin escrituras por HTTP. |
 | `POST /tarifas`; `POST /tarifas/rango`; `PATCH /tarifas/{id}` | Administrador | `201` con `Location`; `200` al actualizar; `409` al duplicar una noche del mismo tipo o si el tipo está desactivado; `422` por importe cero, noche pasada o rango inválido. |
 | `GET /tarifas?roomTypeId=&from=&to=`; `GET /tarifas/{id}` | Ambos | `200` lista paginada por noche o detalle. |
-| `POST /impuestos-y-cargos`; `GET /impuestos-y-cargos/{id}`; `PATCH /impuestos-y-cargos/{id}` | Administrador | `201` con `Location`; `200` detalle o actualización; `422` por configuración inválida. Validaciones fiscales definitivas sujetas a PA-007. |
+| `POST /impuestos-y-cargos`; `GET /impuestos-y-cargos`; `GET /impuestos-y-cargos/{id}`; `PATCH /impuestos-y-cargos/{id}` | Administrador | `201` con `Location`; `200` lista, detalle o actualización; `409` por nombre repetido; `422` por configuración inválida. |
+| `GET /reservas/{id}/importes` | Ambos | `200` lista paginada con cada versión del importe y su desglose. |
 | `POST /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos`; `GET /reservas/{id}/movimientos/{movimientoId}` | Ambos; solo Administrador registra reembolsos | `201` con `Location`; `200` lista o detalle; `422` para importes inválidos. Aplicar las reglas pendientes de PA-008 antes de habilitar los flujos que dependan de ellas. |
 | `GET /auditoria/eventos` | Administrador | `200` lista paginada; solo lectura, sin contraseñas, tokens ni datos personales innecesarios. |
 
@@ -130,7 +131,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | Reservas | **Tarea 10 — Asignar, modificar y cancelar** | Cambios con disponibilidad, aprobación y paso a espera sin escrituras parciales, incluyendo rollback de CA-064 y CA-065. |
 | Estancias y avisos | **Tarea 11 — Registrar estancias y ausencias** | Check-in/out atómicos, zona del hotel y liberación de noches, sin saltos de estado; verificar CA-041 a CA-043 y CA-076 a CA-083 donde corresponda. |
 | Estancias y avisos | **Tarea 12 — Lista de espera y avisos** | Confirmación manual con nueva comprobación, consultas y trabajo interno deduplicado para disponibilidad, salida tardía (12:30) y posible ausencia (22:00). PA-005 está resuelta en la especificación. |
-| Finanzas y auditoría | **Tarea 13 — Impuestos, cargos y total** | Tras validar PA-007, calcular importes exactos y persistir el desglose con la reserva, incluyendo casos de redondeo y cambios de tarifas aprobados. |
+| Finanzas y auditoría | **Tarea 13 — Impuestos, cargos y total** | Calcular importes exactos y persistir el desglose con la reserva, incluyendo casos de redondeo y cambios de tarifas aprobados. |
 | Finanzas y auditoría | **Tarea 14 — Movimientos manuales** | Registrar y consultar movimientos según roles; validar PA-008 antes de habilitar las reglas de reembolso y saldo que dependan de ella. |
 | Finanzas y auditoría | **Tarea 15 — Auditoría funcional** | Instrumentar los eventos exigidos al añadir cada operación y cerrar la cobertura aquí; lectura exclusiva del Administrador y filtrado de datos sensibles. |
 | Validación final | **Tarea 16 — Contratos y pruebas de extremo a extremo** | Comparar OpenAPI con respuestas reales; ejecutar Jest para dominio y aplicación y Playwright para flujos HTTP, sin simular MySQL en pruebas de integridad. |

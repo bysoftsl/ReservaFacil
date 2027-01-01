@@ -18,6 +18,7 @@ const reservation: ReservationData = {
   roomId: '10',
   status: ReservationState.Confirmed,
   baseAmountUsd: '220.00',
+  totalUsd: '220.00',
   cancellationReason: null,
   checkedInAt: null,
   checkedOutAt: null,
