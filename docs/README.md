@@ -75,7 +75,26 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 - `additionalReservations`: cuántas reservas iguales más se pueden aceptar a la vez. Puede ser menor que el número de habitaciones si hay reservas sin asignar.
 - `baseAmountUsd`: importe base, o `null` con las noches afectadas en `rateProblems`.
 
-Fechas iguales, invertidas o pasadas, y estancias de más de 90 noches, devuelven `422`. El [cálculo de asignación](../src/domain/reservation/allocation.ts) es exacto y también lo usa RF-065. Las tablas `guest` y `reservation` ya existen; su API llega con la Tarea 9.
+Fechas iguales, invertidas o pasadas, y estancias de más de 90 noches, devuelven `422`. El [cálculo de asignación](../src/domain/reservation/allocation.ts) es exacto y también lo usa RF-065. 
+## Reservas — Tarea 9
+
+`POST /api/v1/reservas` (ambos roles) con `roomId` o `roomTypeId`, pero no ambos:
+
+```json
+{
+  "roomTypeId": "1",
+  "arrival": "2027-05-10",
+  "departure": "2027-05-12",
+  "guests": 2,
+  "guest": { "fullName": "Ana Vera", "identityDocument": "0912345678", "email": "ana@example.com" }
+}
+```
+
+- `phone`, `email` y `notes` son opcionales. El documento es texto libre.
+- Siempre que la solicitud es válida responde `201`, y `resultado` indica qué se creó: `reserva_confirmada` o, si no hay habitación, `solicitud_en_espera`. `Location` apunta a `GET /reservas/:id` o `GET /solicitudes-en-espera/:id`.
+- Si hay habitación pero falta una tarifa, responde `409` con `roomTypeId` y `rateProblems`, sin crear nada.
+- Una reserva por tipo queda con `roomId: null` hasta que se le asigne habitación (Tarea 10).
+- Las altas simultáneas se ordenan mediante `availability_guard`; un interbloqueo repite la operación completa hasta 3 veces.
 
 ## Stack objetivo
 

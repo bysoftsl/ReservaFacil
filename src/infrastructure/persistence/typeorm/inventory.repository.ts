@@ -10,10 +10,10 @@ import type {
   RoomData,
   RoomTypeData,
 } from '../../../application/ports/out/inventory.port';
-import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { RoomBlock } from './entities/room-block.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
+import { inventoryTransaction } from './inventory-transaction';
 import { loadAllocation } from './load-allocation';
 import { rejectDuplicates } from './reject-duplicates';
 
@@ -104,14 +104,7 @@ export class TypeOrmInventoryRepository extends InventoryStore implements Invent
   }
 
   async transaction<T>(operation: (inventory: InventoryTransaction) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
-      const guard = await manager.findOne(AvailabilityGuard, {
-        where: { id: '1' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!guard) throw new Error('The inventory guard row (id=1) is missing.');
-      return operation(new InventoryStore(manager, true));
-    });
+    return inventoryTransaction(this.dataSource, (manager) => operation(new InventoryStore(manager, true)));
   }
 }
 
