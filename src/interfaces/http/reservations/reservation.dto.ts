@@ -13,6 +13,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import type { ReservationData } from '../../../application/ports/out/reservations.port';
 import type { ReservationRequest } from '../../../application/use-cases/reservations.service';
 import { IsCalendarDate } from '../calendar-date.dto';
 import { IsResourceId } from '../id.dto';
@@ -89,4 +90,8 @@ export function toReservationRequest(body: CreateReservationDto): ReservationReq
       notes: guest.notes ?? null,
     },
   };
+}
+
+export function toReservationResponse(reservation: ReservationData) {
+  return { ...reservation, currency: 'USD' };
 }

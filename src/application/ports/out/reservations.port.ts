@@ -1,7 +1,7 @@
 import type { NightlyRate } from '../../../domain/pricing/base-amount';
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
 import type { ReservationState } from '../../../domain/stay-state-machine';
-import type { RoomData, RoomTypeData } from './inventory.port';
+import type { InventoryPageRequest, RoomData, RoomTypeData } from './inventory.port';
 
 export const RESERVATIONS_PORT = Symbol('RESERVATIONS_PORT');
 
@@ -13,13 +13,16 @@ export interface GuestData {
   notes: string | null;
 }
 
-interface RequestedStay {
+/** What is reserved or asked for: dates, guests and a type, with or without a specific room. */
+export interface StayOption {
   roomTypeId: string;
-  /** Assigned room of a reservation, or the specific room asked for in a waiting request. */
   roomId: string | null;
   arrival: string;
   departure: string;
   guests: number;
+}
+
+interface RequestedStay extends StayOption {
   guest: GuestData;
 }
 
@@ -28,6 +31,7 @@ export interface ReservationData extends RequestedStay {
   status: ReservationState;
   /** Amount calculated when the reservation was confirmed; later rate changes do not alter it. */
   baseAmountUsd: string;
+  cancellationReason: string | null;
 }
 
 export type WaitlistState = 'en_espera' | 'confirmada';
@@ -37,18 +41,56 @@ export interface WaitlistRequestData extends RequestedStay {
   status: WaitlistState;
   /** ISO 8601 instant in UTC. */
   requestedAt: string;
+  /** Reservation cancelled to wait for this option (RF-034, RF-035). */
+  originalReservationId: string | null;
+}
+
+export type ChangeRequestState = 'pendiente' | 'aprobada' | 'rechazada' | 'anulada';
+
+export interface ChangeRequestData extends StayOption {
+  id: string;
+  reservationId: string;
+  status: ChangeRequestState;
+  requestedBy: string;
+  requestedAt: string;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+}
+
+export interface ReservationQuery extends InventoryPageRequest {
+  status?: ReservationState;
+}
+
+export interface ChangeRequestQuery extends InventoryPageRequest {
+  status?: ChangeRequestState;
 }
 
 export interface ReservationsTransaction {
   findRoom(id: string): Promise<RoomData | null>;
   findRoomType(id: string): Promise<RoomTypeData | null>;
-  allocationOf(roomTypeId: string, today: string): Promise<TypeAllocation>;
+  /** Leaves out the nights of `exceptReservationId`, when the reservation being changed must not compete with itself. */
+  allocationOf(roomTypeId: string, today: string, exceptReservationId?: string): Promise<TypeAllocation>;
   ratesOf(roomTypeId: string, from: string, to: string): Promise<NightlyRate[]>;
   createReservation(data: Omit<ReservationData, 'id'>): Promise<ReservationData>;
   createWaitlistRequest(data: Omit<WaitlistRequestData, 'id'>): Promise<WaitlistRequestData>;
+  findReservation(id: string): Promise<ReservationData | null>;
+  updateReservation(
+    id: string,
+    changes: Partial<StayOption & Pick<ReservationData, 'status' | 'baseAmountUsd' | 'cancellationReason'>>,
+  ): Promise<ReservationData>;
+  findChangeRequest(id: string): Promise<ChangeRequestData | null>;
+  findPendingChangeRequest(reservationId: string): Promise<ChangeRequestData | null>;
+  createChangeRequest(data: Omit<ChangeRequestData, 'id'>): Promise<ChangeRequestData>;
+  resolveChangeRequest(
+    id: string,
+    resolution: Pick<ChangeRequestData, 'status' | 'resolvedBy' | 'resolvedAt'>,
+  ): Promise<ChangeRequestData>;
 }
 
 export interface ReservationsPort {
+  listReservations(query: ReservationQuery): Promise<ReservationData[]>;
+  listChangeRequests(query: ChangeRequestQuery): Promise<ChangeRequestData[]>;
+  findChangeRequest(id: string): Promise<ChangeRequestData | null>;
   findReservation(id: string): Promise<ReservationData | null>;
   findWaitlistRequest(id: string): Promise<WaitlistRequestData | null>;
   /** Acquires the hotel inventory guard before reading or writing, and rolls back on failure. */

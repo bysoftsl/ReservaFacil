@@ -93,8 +93,27 @@ Fechas iguales, invertidas o pasadas, y estancias de más de 90 noches, devuelve
 - `phone`, `email` y `notes` son opcionales. El documento es texto libre.
 - Siempre que la solicitud es válida responde `201`, y `resultado` indica qué se creó: `reserva_confirmada` o, si no hay habitación, `solicitud_en_espera`. `Location` apunta a `GET /reservas/:id` o `GET /solicitudes-en-espera/:id`.
 - Si hay habitación pero falta una tarifa, responde `409` con `roomTypeId` y `rateProblems`, sin crear nada.
-- Una reserva por tipo queda con `roomId: null` hasta que se le asigne habitación (Tarea 10).
+- Una reserva por tipo queda con `roomId: null` hasta que se le asigne habitación.
 - Las altas simultáneas se ordenan mediante `availability_guard`; un interbloqueo repite la operación completa hasta 3 veces.
+
+## Cambios y cancelaciones — Tarea 10
+
+| Operación en `/api/v1` | Rol |
+| --- | --- |
+| `GET /reservas?status=confirmada` | Ambos |
+| `PUT /reservas/:id/habitacion` con `{"roomId":"1"}`, para una reserva sin habitación | Ambos |
+| `PATCH /reservas/:id` con `arrival`, `departure`, `guests` y `roomId` o `roomTypeId` | Ambos |
+| `POST /reservas/:id/cancelar` con `{"reason":"..."}` opcional | Administración |
+| `GET /solicitudes-de-cambio?status=pendiente`; `POST /solicitudes-de-cambio/:id/aprobar` o `/rechazar` | Administración |
+| `GET /solicitudes-de-cambio/:id` | Administración o quien la pidió |
+
+El `PATCH` indica en `resultado` qué ocurrió:
+
+- `reserva_actualizada` (`200`): había disponibilidad. El importe se recalcula si cambian las fechas o el tipo.
+- `cambio_pendiente` (`201`): no la había y lo pidió recepción. La reserva sigue igual hasta que Administración decida.
+- `reserva_cancelada_y_en_espera` (`200`): no la había y lo pidió Administración. **Cancela la reserva original** y pone la opción nueva en lista de espera; aprobar un cambio que sigue sin disponibilidad hace lo mismo.
+
+Con el huésped alojado solo se puede cambiar `departure`, y sin disponibilidad responde `409`.
 
 ## Stack objetivo
 

@@ -1189,7 +1189,6 @@ conservarse conforme a la política de retención que se defina.
 ## 11. Preguntas abiertas
 
 - **PA-003.** ¿Cómo se relaciona el estado fuera de servicio o mantenimiento con los bloqueos y quién puede cambiarlo sin eludir los permisos de administrador?
-- **PA-004.** ¿Qué sucede si se rechaza una solicitud de cambio y cómo se tratan los cambios que dejan de necesitar aprobación?
 - **PA-005.** ¿Qué prioridad tiene la lista de espera, cuánto dura un aviso y cómo se gestionan varios interesados en la misma disponibilidad?
 - **PA-007.** ¿Qué reglas se aplican a los precios tras cambios posteriores a la reserva o a sus tarifas, al redondeo y a los impuestos o cargos aplicables?
 - **PA-008.** ¿Cuáles son las políticas de cancelación, reembolso, autorización de reembolsos, sobrepagos y tratamiento del saldo?
@@ -1207,6 +1206,10 @@ conservarse conforme a la política de retención que se defina.
 - **Inicio de un bloqueo (RF-015, RF-016).** No puede ser una fecha pasada.
 - **Alta de reservas (RF-019, RF-020, RF-022, RF-030, RF-074).** Cada reserva o solicitud guarda su propia copia de los datos del titular. El documento de identidad es texto libre, para admitir pasaportes extranjeros. Si no hay habitación, la solicitud pasa a la lista de espera aunque falten tarifas; las tarifas se exigen al confirmar.
 - **Importe base de la reserva (RF-046).** Se guarda al confirmar y los cambios posteriores de tarifa no lo alteran. El resto de PA-007 sigue abierto.
+- **PA-004-resuelta (RF-032 a RF-035).** Al rechazar un cambio, la solicitud queda «Rechazada» y la reserva no cambia. Cada reserva admite como máximo un cambio pendiente, que queda «Anulado» si la reserva se modifica, se cancela o deja de estar confirmada.
+- **Importe al modificar (RF-029, RF-046).** Se recalcula con las tarifas vigentes solo si cambian las fechas o el tipo.
+- **Huésped alojado (RF-070).** En una reserva «En estancia» solo se puede cambiar la fecha de salida, y solo si hay disponibilidad; en otro caso se rechaza con `409`.
+- **Cancelación (RF-036).** El motivo es un texto opcional.
 - **Nombres de tipo (RF-007, RF-008).** El nombre de un tipo de habitación es único, sin distinguir mayúsculas; un duplicado devuelve `409`.
 - **Desactivación de un tipo (RF-009).** Se rechaza con `409` mientras el tipo tenga habitaciones activas.
 - **Habitación desactivada (RF-014).** Su estado operativo no puede cambiarse hasta reactivarla; el intento devuelve `409`.

@@ -17,7 +17,8 @@ export class InventoryPageDto {
   cursor?: string;
 }
 
-type Collection = 'room-types' | 'rooms';
+// Names the collection and, if it has any, its filters: a cursor only continues the query that created it.
+type Collection = string;
 
 export function readPage(query: InventoryPageDto, collection: Collection): InventoryPageRequest {
   if (query.cursor === undefined) return { limit: query.limit };

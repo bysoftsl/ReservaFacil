@@ -54,6 +54,9 @@ export class Reservation {
   @Column({ name: 'base_amount_usd', type: 'decimal', precision: 15, scale: 2 })
   baseAmountUsd!: string;
 
+  @Column({ name: 'cancellation_reason', type: 'varchar', length: 500, nullable: true })
+  cancellationReason!: string | null;
+
   @Column({ name: 'checked_in_at', type: 'datetime', precision: 3, nullable: true })
   checkedInAt!: Date | null;
 

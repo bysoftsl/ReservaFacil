@@ -1,60 +1,13 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import type { HttpException } from '@nestjs/common';
-import type { NightlyRate } from '../../domain/pricing/base-amount';
-import type { TypeAllocation } from '../../domain/reservation/allocation';
-import { planStayTransition, RoomState } from '../../domain/stay-state-machine';
-import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
-import type {
-  ReservationData,
-  ReservationsPort,
-  ReservationsTransaction,
-  WaitlistRequestData,
-} from '../ports/out/reservations.port';
+import { planStayTransition } from '../../domain/stay-state-machine';
 import { RateProblemException } from '../rate-problem.exception';
+import { FakeReservations } from '../testing/fake-reservations';
 import { ChangeStayStateUseCase } from './change-stay-state.use-case';
 import { ReservationsService } from './reservations.service';
 
 const guest = { fullName: 'Ana Vera', identityDocument: '0912345678', phone: null, email: null, notes: null };
 const stay = { arrival: '2027-05-10', departure: '2027-05-12', guests: 2, guest };
-
-class FakeReservations implements ReservationsPort, ReservationsTransaction {
-  type: RoomTypeData = { id: '1', name: 'Doble', description: null, maxCapacity: 3, active: true };
-  room: RoomData = {
-    id: '10',
-    number: '101',
-    roomTypeId: '1',
-    capacity: 2,
-    location: 'Planta 1',
-    description: null,
-    active: true,
-    operationalState: RoomState.PendingCleaning,
-  };
-  blocks: TypeAllocation['blocks'] = [];
-  rates: NightlyRate[] = [
-    { night: '2027-05-10', amountUsd: '100.00' },
-    { night: '2027-05-11', amountUsd: '120.00' },
-  ];
-  reservations: ReservationData[] = [];
-  waitlist: WaitlistRequestData[] = [];
-
-  findReservation = async (id: string) => this.reservations.find((row) => row.id === id) ?? null;
-  findWaitlistRequest = async (id: string) => this.waitlist.find((row) => row.id === id) ?? null;
-  findRoom = async (id: string) => (id === '10' ? this.room : null);
-  findRoomType = async (id: string) => (id === '1' ? this.type : null);
-  allocationOf = async () => ({ rooms: [this.room], blocks: this.blocks, stays: this.reservations });
-  ratesOf = async () => this.rates;
-  createReservation = async (data: Omit<ReservationData, 'id'>) => {
-    const row = { ...data, id: String(this.reservations.length + 1) };
-    this.reservations.push(row);
-    return row;
-  };
-  createWaitlistRequest = async (data: Omit<WaitlistRequestData, 'id'>) => {
-    const row = { ...data, id: String(this.waitlist.length + 1) };
-    this.waitlist.push(row);
-    return row;
-  };
-  transaction = <T>(operation: (tx: ReservationsTransaction) => Promise<T>) => operation(this);
-}
 
 describe('ReservationsService', () => {
   let store: FakeReservations;
@@ -81,7 +34,15 @@ describe('ReservationsService', () => {
   it('confirms a specific room and keeps the calculated amount (CA-019)', async () => {
     await expect(byRoom()).resolves.toEqual({
       confirmed: true,
-      reservation: { ...stay, id: '1', roomTypeId: '1', roomId: '10', status: 'confirmada', baseAmountUsd: '220.00' },
+      reservation: {
+        ...stay,
+        id: '1',
+        roomTypeId: '1',
+        roomId: '10',
+        status: 'confirmada',
+        baseAmountUsd: '220.00',
+        cancellationReason: null,
+      },
     });
   });
 
@@ -96,7 +57,15 @@ describe('ReservationsService', () => {
     await byType();
     await expect(byRoom({ option })).resolves.toEqual({
       confirmed: false,
-      request: { ...stay, id: '1', roomTypeId: '1', roomId, status: 'en_espera', requestedAt: expect.any(String) },
+      request: {
+        ...stay,
+        id: '1',
+        roomTypeId: '1',
+        roomId,
+        status: 'en_espera',
+        requestedAt: expect.any(String),
+        originalReservationId: null,
+      },
     });
     expect(store.reservations).toHaveLength(1);
   });

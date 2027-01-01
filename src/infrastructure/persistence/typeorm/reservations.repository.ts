@@ -1,14 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, MoreThan } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import type {
+  ChangeRequestData,
+  ChangeRequestQuery,
   GuestData,
   ReservationData,
+  ReservationQuery,
   ReservationsPort,
   ReservationsTransaction,
+  StayOption,
   WaitlistRequestData,
 } from '../../../application/ports/out/reservations.port';
 import { Guest } from './entities/guest.entity';
+import { ReservationChangeRequest } from './entities/reservation-change-request.entity';
 import { Reservation } from './entities/reservation.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
@@ -23,9 +28,32 @@ const lock = { mode: 'pessimistic_write' } as const;
 export class TypeOrmReservationsRepository implements ReservationsPort {
   constructor(private readonly dataSource: DataSource) {}
 
-  async findReservation(id: string): Promise<ReservationData | null> {
-    const row = await this.dataSource.manager.findOne(Reservation, { where: { id }, relations: { guest: true } });
-    return row && toReservation(row);
+  findReservation(id: string): Promise<ReservationData | null> {
+    return findReservation(this.dataSource.manager, id, false);
+  }
+
+  async listReservations({ status, after, limit }: ReservationQuery): Promise<ReservationData[]> {
+    const rows = await this.dataSource.manager.find(Reservation, {
+      where: { ...(status ? { status } : {}), ...(after ? { id: MoreThan(after) } : {}) },
+      relations: { guest: true },
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    return rows.map(toReservation);
+  }
+
+  async findChangeRequest(id: string): Promise<ChangeRequestData | null> {
+    const row = await this.dataSource.manager.findOne(ReservationChangeRequest, { where: { id } });
+    return row && toChangeRequest(row);
+  }
+
+  async listChangeRequests({ status, after, limit }: ChangeRequestQuery): Promise<ChangeRequestData[]> {
+    const rows = await this.dataSource.manager.find(ReservationChangeRequest, {
+      where: { ...(status ? { status } : {}), ...(after ? { id: MoreThan(after) } : {}) },
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    return rows.map(toChangeRequest);
   }
 
   async findWaitlistRequest(id: string): Promise<WaitlistRequestData | null> {
@@ -44,24 +72,76 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
   return {
     findRoom: (id) => manager.findOne(Room, { where: { id }, lock }),
     findRoomType: (id) => manager.findOne(RoomType, { where: { id }, lock }),
-    allocationOf: (roomTypeId, today) => loadAllocation(manager, roomTypeId, today, true),
+    allocationOf: (roomTypeId, today, except) => loadAllocation(manager, roomTypeId, today, true, except),
     ratesOf: (roomTypeId, from, to) => listRates(manager, { roomTypeId, from, to }),
-    async createReservation({ status, baseAmountUsd, ...stay }) {
-      const row = manager.create(Reservation, { ...(await saveStay(manager, stay)), status, baseAmountUsd });
+    async createReservation({ status, baseAmountUsd, cancellationReason, ...stay }) {
+      const row = manager.create(Reservation, {
+        ...(await saveStay(manager, stay)),
+        status,
+        baseAmountUsd,
+        cancellationReason,
+      });
       return toReservation(await manager.save(Reservation, row));
     },
-    async createWaitlistRequest({ status, requestedAt, ...stay }) {
+    async createWaitlistRequest({ status, requestedAt, originalReservationId, ...stay }) {
       const row = manager.create(WaitlistRequest, {
         ...(await saveStay(manager, stay)),
         status,
         requestedAt: new Date(requestedAt),
+        originalReservationId,
       });
       return toWaitlistRequest(await manager.save(WaitlistRequest, row));
+    },
+    findReservation: (id) => findReservation(manager, id, true),
+    async updateReservation(id, { arrival, departure, guests, ...changes }) {
+      const columns = { arrivalOn: arrival, departureOn: departure, guestCount: guests, ...changes };
+      const defined = Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined));
+      await manager.update(Reservation, id, defined);
+      const updated = await findReservation(manager, id, true);
+      if (updated === null) throw new Error(`The reservation ${id} disappeared during its update.`);
+      return updated;
+    },
+    async findChangeRequest(id) {
+      const row = await manager.findOne(ReservationChangeRequest, { where: { id }, lock });
+      return row && toChangeRequest(row);
+    },
+    async findPendingChangeRequest(reservationId) {
+      const where = { reservationId, status: 'pendiente' } as const;
+      const row = await manager.findOne(ReservationChangeRequest, { where, lock });
+      return row && toChangeRequest(row);
+    },
+    async createChangeRequest({ arrival, departure, guests, requestedAt, resolvedAt, ...data }) {
+      const row = manager.create(ReservationChangeRequest, {
+        ...data,
+        arrivalOn: arrival,
+        departureOn: departure,
+        guestCount: guests,
+        requestedAt: new Date(requestedAt),
+        resolvedAt: resolvedAt === null ? null : new Date(resolvedAt),
+      });
+      return toChangeRequest(await manager.save(ReservationChangeRequest, row));
+    },
+    async resolveChangeRequest(id, { status, resolvedBy, resolvedAt }) {
+      await manager.update(ReservationChangeRequest, id, {
+        status,
+        resolvedBy,
+        resolvedAt: resolvedAt === null ? null : new Date(resolvedAt),
+      });
+      return toChangeRequest(await manager.findOneOrFail(ReservationChangeRequest, { where: { id }, lock }));
     },
   };
 }
 
-type Stay = Omit<ReservationData, 'id' | 'status' | 'baseAmountUsd'>;
+async function findReservation(manager: EntityManager, id: string, locking: boolean): Promise<ReservationData | null> {
+  const row = await manager.findOne(Reservation, {
+    where: { id },
+    relations: { guest: true },
+    ...(locking ? { lock } : {}),
+  });
+  return row && toReservation(row);
+}
+
+type Stay = StayOption & { guest: GuestData };
 
 // Each request keeps its own copy of the guest data, so a later one never changes what was registered before.
 async function saveStay(manager: EntityManager, { guest, arrival, departure, guests, roomTypeId, roomId }: Stay) {
@@ -78,22 +158,39 @@ async function saveStay(manager: EntityManager, { guest, arrival, departure, gue
 }
 
 function toReservation(row: Reservation): ReservationData {
-  return { id: row.id, ...toStay(row), status: row.status, baseAmountUsd: row.baseAmountUsd };
+  const { id, status, baseAmountUsd, cancellationReason } = row;
+  return { id, ...toStay(row), status, baseAmountUsd, cancellationReason };
 }
 
 function toWaitlistRequest(row: WaitlistRequest): WaitlistRequestData {
-  return { id: row.id, ...toStay(row), status: row.status, requestedAt: row.requestedAt.toISOString() };
+  const { id, status, requestedAt, originalReservationId } = row;
+  return { id, ...toStay(row), status, requestedAt: requestedAt.toISOString(), originalReservationId };
+}
+
+function toChangeRequest(row: ReservationChangeRequest): ChangeRequestData {
+  return {
+    id: row.id,
+    reservationId: row.reservationId,
+    ...toOption(row),
+    status: row.status,
+    requestedBy: row.requestedBy,
+    requestedAt: row.requestedAt.toISOString(),
+    resolvedBy: row.resolvedBy,
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+  };
 }
 
 function toStay(row: Reservation | WaitlistRequest): Stay {
   const { fullName, identityDocument, phone, email, notes } = row.guest;
-  const guest: GuestData = { fullName, identityDocument, phone, email, notes };
+  return { ...toOption(row), guest: { fullName, identityDocument, phone, email, notes } };
+}
+
+function toOption(row: Reservation | WaitlistRequest | ReservationChangeRequest): StayOption {
   return {
     roomTypeId: row.roomTypeId,
     roomId: row.roomId,
     arrival: row.arrivalOn,
     departure: row.departureOn,
     guests: row.guestCount,
-    guest,
   };
 }

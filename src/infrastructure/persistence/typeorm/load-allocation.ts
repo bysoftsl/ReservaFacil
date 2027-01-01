@@ -14,6 +14,7 @@ export async function loadAllocation(
   roomTypeId: string,
   today: string,
   locking: boolean,
+  exceptReservationId?: string,
 ): Promise<TypeAllocation & { rooms: Room[] }> {
   const rooms = manager
     .createQueryBuilder(Room, 'room')
@@ -29,6 +30,9 @@ export async function loadAllocation(
     .andWhere('reservation.status IN (:...committed)', {
       committed: [ReservationState.Confirmed, ReservationState.InStay],
     });
+  if (exceptReservationId !== undefined) {
+    stays.andWhere('reservation.id <> :exceptReservationId', { exceptReservationId });
+  }
   if (locking) for (const query of [rooms, blocks, stays]) query.setLock('pessimistic_write');
 
   return {
