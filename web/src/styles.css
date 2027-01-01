@@ -11,6 +11,7 @@
   --on-button: light-dark(#fff, #0c1820);
   --hot: light-dark(#c8371b, #ff9a80);
   --warn: light-dark(#fff1bd, #4a3b0c);
+  --yellow: light-dark(#ffd84d, #7a5f00);
   --gray: light-dark(#dcdfe1, #39454c);
   --gutter: max(16px, 4vw);
 }
@@ -107,6 +108,9 @@ main {
   gap: 8px 30px;
   margin-top: 12px;
 }
+.figs a {
+  text-decoration: none;
+}
 .figs b {
   font-size: 34px;
   line-height: 1;
@@ -162,6 +166,54 @@ nav .new svg {
   margin: -3px 0 -1px;
 }
 
+/* Rooms */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.room {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 86px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  text-decoration: none;
+}
+.room b {
+  font-size: 22px;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.room small {
+  font-size: 13px;
+  line-height: 1.2;
+  color: inherit;
+}
+.room.lista_para_ocupar,
+.tag.lista_para_ocupar {
+  background: var(--sky);
+}
+.room.ocupada,
+.tag.ocupada {
+  background: var(--ink);
+  color: var(--bg);
+}
+.room.pendiente_de_limpieza,
+.tag.pendiente_de_limpieza {
+  background: var(--yellow);
+}
+.room.en_limpieza,
+.tag.en_limpieza {
+  background: var(--warn);
+}
+.room.fuera_de_servicio_o_mantenimiento,
+.tag.fuera_de_servicio_o_mantenimiento {
+  background: var(--gray);
+}
+
 /* Lists */
 .row {
   display: flex;
@@ -175,6 +227,19 @@ nav .new svg {
 .row > span:first-child:not(.num),
 .num + span {
   flex: 1;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.row.wrap > span:first-child {
+  flex: 1 1 220px;
+}
+.buttons {
+  display: flex;
+  gap: 10px;
+}
+dialog p + .row {
+  margin-top: 14px;
 }
 .row b {
   font-weight: 600;
@@ -300,6 +365,9 @@ dd {
   flex-wrap: wrap;
   gap: 10px;
   margin: 14px 0;
+}
+.acts.column {
+  flex-direction: column;
 }
 .acts:empty {
   display: none;

@@ -89,7 +89,7 @@ test('CA-104: the session belongs to a tab and ends when it is closed, left or r
   const other = await web.open(null);
   await expect(button(other, 'Entrar')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Cuenta' }).click();
+  await page.getByRole('link', { name: 'Más' }).click();
   await button(page, 'Cerrar sesión').click();
   await expect(button(page, 'Entrar')).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).toBe('[{},{}]');
@@ -186,6 +186,175 @@ test('CA-106: without a room, the request waits and it is not shown as a reserva
   await button(page, 'Guardar en lista de espera').click();
   await expect(page.getByRole('heading', { name: 'En lista de espera' })).toBeVisible();
   await expect(page.getByText('Todavía no es una reserva')).toBeVisible();
+});
+
+test('CA-109: reception cleans the rooms, and only an administrator puts them out of service', async ({ api, web }) => {
+  const today = hotelDate();
+  const { room } = await api.prepareRoom(today, hotelDate(3));
+  const booking = await api.ok(
+    'POST',
+    '/reservas',
+    api.reception,
+    stay({ roomId: room.id }, today, hotelDate(1), 'Eva'),
+  );
+  const state = async () => (await api.ok('GET', `/habitaciones/${room.id}`, api.admin)).operationalState;
+  const page = await web.open();
+  await page.getByRole('link', { name: 'Habitaciones' }).click();
+  const tile = page.locator('.room', { hasText: room.number });
+  const panel = page.getByRole('dialog');
+  await fits(page);
+  for (const [action, name, next] of [
+    ['Pedir limpieza', 'Por limpiar', 'pendiente_de_limpieza'],
+    ['Empezar limpieza', 'En limpieza', 'en_limpieza'],
+    ['Interrumpir limpieza', 'Por limpiar', 'pendiente_de_limpieza'],
+    ['Empezar limpieza', 'En limpieza', 'en_limpieza'],
+  ]) {
+    await tile.click();
+    await expect(button(panel, 'Poner fuera de servicio')).toHaveCount(0);
+    await expect(button(panel, 'Bloquear fechas')).toHaveCount(0);
+    await fits(page);
+    await button(panel, action).click();
+    await expect(tile).toContainText(name);
+    expect(await state()).toBe(next);
+  }
+  // The back button of the phone only closes the room.
+  await tile.click();
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(tile).toBeVisible();
+
+  // From the reservation that cannot start yet, and with a change made meanwhile from another device.
+  await openReservation(page, booking, 'Eva');
+  await page.getByRole('link', { name: 'Ver habitación' }).click();
+  await expect(button(panel, 'Marcar como lista')).toBeVisible();
+  await api.ok('PATCH', `/habitaciones/${room.id}/estado-operativo`, api.admin, {
+    operationalState: 'fuera_de_servicio_o_mantenimiento',
+  });
+  await button(panel, 'Marcar como lista').click();
+  await expect(panel.getByRole('alert')).toContainText('Solo un administrador');
+  await page.reload();
+  await expect(panel).toContainText('Solo el administrador puede ponerla en servicio.');
+  await expect(button(panel, 'Volver a poner en servicio')).toHaveCount(0);
+
+  const admin = await web.open('administrador');
+  await admin.goto(`/#/habitaciones/${room.id}`);
+  await button(admin, 'Volver a poner en servicio').click();
+  await expect(admin.locator('.room', { hasText: room.number })).toContainText('Por limpiar');
+  await admin.locator('.room', { hasText: room.number }).click();
+  await button(admin, 'Poner fuera de servicio').click();
+  await expect(admin.locator('.room', { hasText: room.number })).toContainText('Fuera de servicio');
+  expect(await state()).toBe('fuera_de_servicio_o_mantenimiento');
+});
+
+test('an occupied room shows its guest and cannot be changed by hand', async ({ api, web }) => {
+  const today = hotelDate();
+  const { room } = await api.prepareRoom(today, hotelDate(3));
+  const { id } = await api.ok(
+    'POST',
+    '/reservas',
+    api.reception,
+    stay({ roomId: room.id }, today, hotelDate(1), 'Iván'),
+  );
+  const early = new Date(Date.now() - 5 * 3600000).getUTCHours() < 15;
+  await api.ok('POST', `/reservas/${id}/check-in`, api.reception, early ? { anticipado: true } : {});
+  const page = await web.open('administrador');
+  await page.goto(`/#/habitaciones/${room.id}`);
+  const panel = page.getByRole('dialog');
+  await expect(panel).toContainText('Iván, hasta el');
+  await expect(panel.getByRole('button')).toHaveText(['Bloquear fechas', 'Volver']);
+  await panel.getByRole('link', { name: 'Ver reserva' }).click();
+  await expect(page.getByRole('heading', { name: 'Iván' })).toBeVisible();
+});
+
+test('CA-110: an administrator blocks dates, changes them and releases the room', async ({ api, web }) => {
+  const { room } = await api.prepareRoom(hotelDate(), hotelDate(20));
+  await api.ok('POST', '/reservas', api.reception, stay({ roomId: room.id }, hotelDate(5), hotelDate(7)));
+  const page = await web.open('administrador');
+  await page.goto(`/#/habitaciones/${room.id}`);
+  const panel = page.getByRole('dialog');
+  const tile = page.locator('.room', { hasText: room.number });
+  const blocks = async () =>
+    (await api.ok('GET', `/bloqueos?roomId=${room.id}&status=vigente`, api.admin)).items.map(({ startsOn, endsOn }) => [
+      startsOn,
+      endsOn,
+    ]);
+  await button(panel, 'Bloquear fechas').click();
+  await panel.getByLabel('Desde').fill(hotelDate(2));
+  await button(panel, 'Bloquear').click();
+  await expect(panel.getByRole('alert')).toContainText('sin habitación compatible a una reserva confirmada');
+  await panel.getByLabel('Libre otra vez el').fill(hotelDate(2));
+  await button(panel, 'Bloquear').click();
+  await expect(panel.getByRole('alert')).toContainText('después del primer día bloqueado');
+  expect(await blocks()).toEqual([]);
+  // The day on which the room is free again is the arrival of the reservation.
+  await panel.getByLabel('Libre otra vez el').fill(hotelDate(5));
+  await fits(page);
+  await button(panel, 'Bloquear').click();
+  await expect(tile).toContainText('Bloqueo el');
+  expect(await blocks()).toEqual([[hotelDate(2), hotelDate(5)]]);
+
+  await tile.click();
+  await fits(page);
+  await button(panel, 'Cambiar').click();
+  await panel.getByLabel('Desde').fill(hotelDate());
+  await button(panel, 'Guardar').click();
+  await expect(tile).toContainText('Bloqueada');
+  expect(await blocks()).toEqual([[hotelDate(), hotelDate(5)]]);
+
+  const reception = await web.open();
+  await reception.goto(`/#/habitaciones/${room.id}`);
+  await expect(reception.getByRole('dialog')).toContainText('libre otra vez el');
+  await expect(button(reception, 'Desbloquear')).toHaveCount(0);
+
+  await tile.click();
+  await button(panel, 'Desbloquear').click();
+  await expect(page.getByRole('status')).toHaveText(`Habitación ${room.number} desbloqueada`);
+  await expect(tile).not.toContainText('Bloque');
+  expect(await blocks()).toEqual([]);
+});
+
+test('CA-111: the waiting list says who fits, confirms with the price and withdraws', async ({ api, web }) => {
+  const [from, to] = [hotelDate(30), hotelDate(32)];
+  const { type, room } = await api.prepareRoom(from, to);
+  const option = { roomTypeId: type.id };
+  const booking = await api.ok('POST', '/reservas', api.reception, stay({ roomId: room.id }, from, to));
+  const first = `Primera ${room.number}`;
+  const second = `Segunda ${room.number}`;
+  await api.ok('POST', '/reservas', api.reception, stay(option, from, to, first));
+  await api.ok('POST', '/reservas', api.reception, stay({ roomId: room.id }, from, to, second));
+  const page = await web.open();
+  await page.getByRole('link', { name: 'Más' }).click();
+  await page.getByRole('link', { name: /Lista de espera/ }).click();
+  const row = (name) => page.locator('.row', { hasText: name });
+  await expect(row(first)).toContainText('Sin habitación todavía');
+  await expect(button(row(first), 'Confirmar')).toBeDisabled();
+  await expect(row(second)).toContainText(`habitación ${room.number}`);
+  await fits(page);
+
+  await api.ok('POST', `/reservas/${booking.id}/cancelar`, api.admin, {});
+  await page.reload();
+  for (const name of [first, second]) await expect(row(name)).toContainText('Ya hay habitación · $160.00');
+  // Somebody else takes the room while the person is deciding.
+  await button(row(first), 'Confirmar').click();
+  const sheet = page.getByRole('dialog');
+  const taken = await api.ok('POST', '/reservas', api.reception, stay({ roomId: room.id }, from, to));
+  await button(sheet, 'Confirmar reserva').click();
+  await expect(sheet.getByRole('alert')).toHaveText('No hay disponibilidad para confirmar la solicitud.');
+  await button(sheet, 'Volver').click();
+  await expect(row(first)).toContainText('Sin habitación todavía');
+
+  await button(row(first), 'Retirar').click();
+  await button(sheet, 'Retirar').click();
+  await expect(row(first)).toHaveCount(0);
+
+  await api.ok('POST', `/reservas/${taken.id}/cancelar`, api.admin, {});
+  await page.reload();
+  await button(row(second), 'Confirmar').click();
+  await expect(sheet).toContainText('$160.00');
+  await button(sheet, 'Confirmar reserva').dblclick();
+  await expect(page.getByRole('heading', { name: second })).toBeVisible();
+  await expect(page.getByText('Confirmada', { exact: true })).toBeVisible();
 });
 
 test('CA-107: an administrator is asked before a change cancels the reservation', async ({ api, web }) => {

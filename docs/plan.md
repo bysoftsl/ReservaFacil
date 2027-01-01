@@ -141,7 +141,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | Validación final | **Tarea 17 — Operabilidad y aceptación** | Tras acordar PA-013, ejecutar CA-068 (10 usuarios; al menos 95 % de consultas en 5 s o menos) y CA-069 (restauración y pérdida de datos de hasta 1 h cada una). Validar TLS y registros correlacionados; no usar datos reales antes de las revisiones de PA-011 y PA-012. |
 | Interfaz web | **Tarea 18 — Listados para la interfaz** | Listar cuentas y bloqueos, y filtrar y buscar reservas (RF-075 a RF-077); verificar CA-098 a CA-101. |
 | Interfaz web | **Tarea 19 — Acceso, Hoy, Reservas y Nueva** | Base de `web/` servida por la aplicación, inicio de sesión y flujos diarios de recepción; verificar CA-104 a CA-108 con un navegador. |
-| Interfaz web | **Tarea 20 — Habitaciones y lista de espera** | Estados de limpieza, bloqueos y solicitudes en espera. |
+| Interfaz web | **Tarea 20 — Habitaciones y lista de espera** | Estados de limpieza, bloqueos y solicitudes en espera; verificar CA-109 a CA-111 con un navegador. |
 | Interfaz web | **Tarea 21 — Administración** | Cambios por aprobar, tipos, tarifas, impuestos, personal y auditoría. |
 
 ## 5. Decisiones técnicas (ADRs)

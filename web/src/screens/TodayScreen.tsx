@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
 import { listAll, loadCatalog, request } from '../api.ts';
-import type { Balance, Catalog, Notice, Reservation, Room } from '../api.ts';
+import type { Balance, Catalog, Notice, Reservation, Room, WaitlistRequest } from '../api.ts';
 import { hotelNow, plural, showDate, showUsd } from '../format.ts';
-import { Loaded, useLoad } from '../ui.tsx';
+import { Loaded, useLoad, useRefreshOnReturn } from '../ui.tsx';
 
 const noticeTitles: Record<Notice['type'], string> = {
   salida_tardia: 'Salida tardía',
@@ -12,12 +11,13 @@ const noticeTitles: Record<Notice['type'], string> = {
 
 async function loadToday() {
   const { date } = hotelNow();
-  const [catalog, arrivals, departures, notices] = await Promise.all([
+  const [catalog, arrivals, departures, notices, waiting] = await Promise.all([
     loadCatalog(),
     // Without a first date, so that whoever did not arrive on a previous day is not forgotten.
     listAll<Reservation>('/reservas', { status: 'confirmada', arrivalTo: date }),
     listAll<Reservation>('/reservas', { status: 'en_estancia', departureTo: date }),
     listAll<Notice>('/avisos', { status: 'vigente' }),
+    listAll<WaitlistRequest>('/solicitudes-en-espera', { status: 'en_espera' }),
   ]);
   const balances = await Promise.all(
     departures.items.map(({ id }) => request<{ saldo: Balance }>('GET', `/reservas/${id}/movimientos?limit=1`)),
@@ -28,26 +28,18 @@ async function loadToday() {
     arrivals: arrivals.items,
     departures: departures.items.map((reservation, index) => ({ reservation, saldo: balances[index].saldo })),
     notices: notices.items,
+    waiting: waiting.items.length,
   };
 }
 
 export function TodayScreen() {
   const state = useLoad('today', loadToday);
   const { reload } = state;
-  // The screen may stay open for hours: it is refreshed on coming back to it, but not in the background.
-  useEffect(() => {
-    let hiddenAt = 0;
-    const refresh = () => {
-      if (document.hidden) hiddenAt = Date.now();
-      else if (Date.now() - hiddenAt > 60_000) reload();
-    };
-    document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
-  }, [reload]);
+  useRefreshOnReturn(reload);
 
   return (
     <Loaded state={state}>
-      {({ date, catalog, arrivals, departures, notices }) => {
+      {({ date, catalog, arrivals, departures, notices, waiting }) => {
         const rooms = [...catalog.rooms.values()].filter(({ active }) => active);
         const count = (...states: Room['operationalState'][]) =>
           rooms.filter(({ operationalState }) => states.includes(operationalState)).length;
@@ -56,16 +48,20 @@ export function TodayScreen() {
             <header className="top sky">
               <h1>Hoy, {showDate(date, { weekday: 'long', month: 'long' })}</h1>
               <div className="figs">
-                <p>
+                <a href="#/habitaciones">
                   <b>
                     {count('ocupada')} de {rooms.length}
                   </b>
                   ocupadas
-                </p>
-                <p>
+                </a>
+                <a href="#/habitaciones">
                   <b>{count('pendiente_de_limpieza', 'en_limpieza')}</b>
                   por limpiar
-                </p>
+                </a>
+                <a href="#/espera">
+                  <b>{waiting}</b>
+                  en espera
+                </a>
                 <button className="b s" onClick={reload}>
                   Actualizar
                 </button>
@@ -79,11 +75,12 @@ export function TodayScreen() {
                       <b>{noticeTitles[notice.type]}</b>
                       {describeNotice(notice, catalog)}
                     </span>
-                    {notice.reservationId !== null && (
-                      <a className="b s" href={`#/reservas/${notice.reservationId}`}>
-                        Ver
-                      </a>
-                    )}
+                    <a
+                      className="b s"
+                      href={notice.reservationId === null ? '#/espera' : `#/reservas/${notice.reservationId}`}
+                    >
+                      Ver
+                    </a>
                   </div>
                 ))}
               </section>

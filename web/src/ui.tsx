@@ -38,6 +38,19 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
   return state.key === key ? { data: state.data, error: state.error, reload } : { reload };
 }
 
+/** A screen may stay open for hours: it is refreshed on coming back to it, but not in the background. */
+export function useRefreshOnReturn(reload: () => void): void {
+  useEffect(() => {
+    let hiddenAt = 0;
+    const refresh = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (Date.now() - hiddenAt > 60_000) reload();
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [reload]);
+}
+
 export function Loaded<T>({
   state: { data, error, reload },
   children,
@@ -138,6 +151,36 @@ export function useAction() {
   return { busy, error, run };
 }
 
+export function Panel({
+  title,
+  busy,
+  onClose,
+  children,
+}: {
+  title: string;
+  busy: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="sheet-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <h2 id="sheet-title">{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
 /** A panel with a form. It stays open, with the reason, if the action is rejected. */
 export function Sheet({
   title,
@@ -154,27 +197,15 @@ export function Sheet({
   onSubmit: (form: FormData) => Promise<void>;
   children?: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { busy, error, run } = useAction();
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     void run(() => onSubmit(form));
   };
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="sheet-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onClose();
-      }}
-    >
+    <Panel title={title} busy={busy} onClose={onClose}>
       <form onSubmit={send}>
-        <h2 id="sheet-title">{title}</h2>
         {children}
         {error !== '' && (
           <p className="error" role="alert">
@@ -190,6 +221,6 @@ export function Sheet({
           </button>
         </div>
       </form>
-    </dialog>
+    </Panel>
   );
 }

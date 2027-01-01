@@ -833,6 +833,27 @@ Característica: Interfaz web del personal
     Dado una reserva de un huésped
     Cuando el personal la busca por su nombre
     Entonces la encuentra y el nombre no aparece en la dirección de ninguna petición
+
+  @CA-109 @RNF-015 @RF-014-bis
+  Escenario: Estado de las habitaciones
+    Dado una habitación pendiente de limpieza
+    Cuando un recepcionista abre su ficha
+    Entonces solo puede aplicar los cambios de estado permitidos a su rol
+    Y únicamente el administrador puede ponerla o quitarla de «Fuera de servicio o mantenimiento»
+
+  @CA-110 @RNF-015 @RF-015 @RF-016 @RF-017
+  Escenario: Bloqueos de una habitación
+    Dado una habitación con una reserva confirmada
+    Cuando el administrador la bloquea en fechas que no afectan a la reserva
+    Entonces la interfaz muestra el bloqueo y permite cambiarlo o liberarlo
+    Y si las fechas afectan a la reserva, muestra el rechazo y no guarda nada
+
+  @CA-111 @RNF-015 @RF-039 @RF-040
+  Escenario: Lista de espera
+    Dado varias solicitudes en espera
+    Cuando el personal abre la lista
+    Entonces ve cuáles tienen habitación y su importe, y puede confirmarlas o retirarlas
+    Y si la habitación se ocupa antes de confirmar, la solicitud sigue en espera
 ```
 
 ### Lista de espera y estancia

@@ -50,8 +50,8 @@ export function NewReservationScreen() {
           <button className="b p" onClick={restart}>
             Nueva reserva
           </button>
-          <a className="b" href="#/hoy">
-            Ir a Hoy
+          <a className="b" href="#/espera">
+            Ver lista de espera
           </a>
         </div>
       </>
