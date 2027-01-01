@@ -28,7 +28,7 @@ describe('RoomRatesService', () => {
 
   beforeEach(() => {
     store = new FakeRates();
-    service = new RoomRatesService(store, { today: () => '2027-05-10' });
+    service = new RoomRatesService(store, { now: () => ({ date: '2027-05-10', time: '10:00' }) });
   });
 
   async function expectRejection(operation: Promise<unknown>, status: number): Promise<void> {

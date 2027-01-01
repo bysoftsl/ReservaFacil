@@ -72,14 +72,16 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
   return {
     findRoom: (id) => manager.findOne(Room, { where: { id }, lock }),
     findRoomType: (id) => manager.findOne(RoomType, { where: { id }, lock }),
-    allocationOf: (roomTypeId, today, except) => loadAllocation(manager, roomTypeId, today, true, except),
+    allocationOf: (roomTypeId, now, except) => loadAllocation(manager, roomTypeId, now, true, except),
     ratesOf: (roomTypeId, from, to) => listRates(manager, { roomTypeId, from, to }),
-    async createReservation({ status, baseAmountUsd, cancellationReason, ...stay }) {
+    async createReservation({ status, baseAmountUsd, cancellationReason, checkedInAt, checkedOutAt, ...stay }) {
       const row = manager.create(Reservation, {
         ...(await saveStay(manager, stay)),
         status,
         baseAmountUsd,
         cancellationReason,
+        checkedInAt: toDate(checkedInAt),
+        checkedOutAt: toDate(checkedOutAt),
       });
       return toReservation(await manager.save(Reservation, row));
     },
@@ -93,13 +95,27 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
       return toWaitlistRequest(await manager.save(WaitlistRequest, row));
     },
     findReservation: (id) => findReservation(manager, id, true),
-    async updateReservation(id, { arrival, departure, guests, ...changes }) {
-      const columns = { arrivalOn: arrival, departureOn: departure, guestCount: guests, ...changes };
+    async updateReservation(id, { arrival, departure, guests, checkedInAt, checkedOutAt, ...changes }) {
+      const columns = {
+        ...changes,
+        arrivalOn: arrival,
+        departureOn: departure,
+        guestCount: guests,
+        checkedInAt: checkedInAt === undefined ? undefined : toDate(checkedInAt),
+        checkedOutAt: checkedOutAt === undefined ? undefined : toDate(checkedOutAt),
+      };
       const defined = Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined));
       await manager.update(Reservation, id, defined);
-      const updated = await findReservation(manager, id, true);
-      if (updated === null) throw new Error(`The reservation ${id} disappeared during its update.`);
-      return updated;
+      return reload(manager, id);
+    },
+    async updateGuest(reservationId, changes) {
+      const { guestId } = await manager.findOneOrFail(Reservation, { where: { id: reservationId }, lock });
+      await manager.update(Guest, guestId, changes);
+      return reload(manager, reservationId);
+    },
+    async updateRoomState(id, operationalState) {
+      await manager.update(Room, id, { operationalState });
+      return manager.findOneOrFail(Room, { where: { id }, lock });
     },
     async findChangeRequest(id) {
       const row = await manager.findOne(ReservationChangeRequest, { where: { id }, lock });
@@ -117,7 +133,7 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
         departureOn: departure,
         guestCount: guests,
         requestedAt: new Date(requestedAt),
-        resolvedAt: resolvedAt === null ? null : new Date(resolvedAt),
+        resolvedAt: toDate(resolvedAt),
       });
       return toChangeRequest(await manager.save(ReservationChangeRequest, row));
     },
@@ -125,7 +141,7 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
       await manager.update(ReservationChangeRequest, id, {
         status,
         resolvedBy,
-        resolvedAt: resolvedAt === null ? null : new Date(resolvedAt),
+        resolvedAt: toDate(resolvedAt),
       });
       return toChangeRequest(await manager.findOneOrFail(ReservationChangeRequest, { where: { id }, lock }));
     },
@@ -139,6 +155,16 @@ async function findReservation(manager: EntityManager, id: string, locking: bool
     ...(locking ? { lock } : {}),
   });
   return row && toReservation(row);
+}
+
+async function reload(manager: EntityManager, id: string): Promise<ReservationData> {
+  const updated = await findReservation(manager, id, true);
+  if (updated === null) throw new Error(`The reservation ${id} disappeared during its update.`);
+  return updated;
+}
+
+function toDate(instant: string | null): Date | null {
+  return instant === null ? null : new Date(instant);
 }
 
 type Stay = StayOption & { guest: GuestData };
@@ -159,7 +185,15 @@ async function saveStay(manager: EntityManager, { guest, arrival, departure, gue
 
 function toReservation(row: Reservation): ReservationData {
   const { id, status, baseAmountUsd, cancellationReason } = row;
-  return { id, ...toStay(row), status, baseAmountUsd, cancellationReason };
+  return {
+    id,
+    ...toStay(row),
+    status,
+    baseAmountUsd,
+    cancellationReason,
+    checkedInAt: row.checkedInAt?.toISOString() ?? null,
+    checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
+  };
 }
 
 function toWaitlistRequest(row: WaitlistRequest): WaitlistRequestData {

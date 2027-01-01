@@ -1,13 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import type { ChangeRequestState } from '../../../application/ports/out/reservations.port';
 import type { ReservationChange } from '../../../application/use-cases/reservation-changes.service';
 import { ReservationState } from '../../../domain/stay-state-machine';
 import { IsCalendarDate } from '../calendar-date.dto';
 import { IsResourceId } from '../id.dto';
 import { InventoryPageDto } from '../inventory/inventory-page.dto';
-
-const IfPresent = () => ValidateIf((_object, value: unknown) => value !== undefined);
+import { IfPresent } from './if-present';
 
 export class AssignRoomDto {
   @IsResourceId()

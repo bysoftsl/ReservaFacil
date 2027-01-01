@@ -7,7 +7,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ReservationState } from '../../domain/stay-state-machine';
-import type { StaffRole } from '../../domain/stay-state-machine';
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
 import { RESERVATIONS_PORT } from '../ports/out/reservations.port';
@@ -24,11 +23,8 @@ import { validateStayLength } from './availability.service';
 import { ChangeStayStateUseCase } from './change-stay-state.use-case';
 import { isAvailable, priceOf, resolveRoom } from './reservation-option';
 import type { RequestedRoom } from './reservation-option';
-
-export interface Staff {
-  readonly id: string;
-  readonly role: StaffRole;
-}
+import { annulPendingChange, requireConfirmed, requireReservation, resolveChange } from './reservation-records';
+import type { Staff } from './reservation-records';
 
 export interface ReservationChange {
   arrival?: string;
@@ -62,10 +58,10 @@ export class ReservationChangesService {
         throw new UnprocessableEntityException('La habitacion no es del tipo reservado.');
       }
       const option = { ...optionOf(reservation), roomId };
-      if (!(await isAvailable(tx, option, this.calendar.today(), id))) {
+      if (!(await isAvailable(tx, option, this.calendar.now(), id))) {
         throw new ConflictException('La habitacion no esta disponible para esta reserva.');
       }
-      await this.annulPendingRequest(tx, staff, id);
+      await annulPendingChange(tx, staff, id);
       return tx.updateReservation(id, { roomId });
     });
   }
@@ -91,7 +87,7 @@ export class ReservationChangesService {
       }
       this.validateDates(option, current);
 
-      if (await isAvailable(tx, option, this.calendar.today(), id)) {
+      if (await isAvailable(tx, option, this.calendar.now(), id)) {
         return { kind: 'updated', reservation: await this.applyOption(tx, staff, reservation, option) };
       }
       if (inStay) throw new ConflictException('No hay disponibilidad para cambiar la fecha de salida.');
@@ -123,8 +119,8 @@ export class ReservationChangesService {
       Object.assign(option, await resolveRoom(tx, requestedRoomOf(option), option.guests));
       this.validateDates(option, optionOf(reservation));
 
-      await this.resolve(tx, staff, requestId, 'aprobada');
-      return (await isAvailable(tx, option, this.calendar.today(), reservation.id))
+      await resolveChange(tx, staff, requestId, 'aprobada');
+      return (await isAvailable(tx, option, this.calendar.now(), reservation.id))
         ? { kind: 'updated', reservation: await this.applyOption(tx, staff, reservation, option) }
         : this.moveToWaitlist(tx, staff, reservation, option);
     });
@@ -134,7 +130,7 @@ export class ReservationChangesService {
   reject(staff: Staff, requestId: string): Promise<ChangeRequestData> {
     return this.reservations.transaction(async (tx) => {
       await requirePendingRequest(tx, requestId);
-      return this.resolve(tx, staff, requestId, 'rechazada');
+      return resolveChange(tx, staff, requestId, 'rechazada');
     });
   }
 
@@ -156,7 +152,7 @@ export class ReservationChangesService {
   }
 
   private validateDates(option: StayOption, current: StayOption): void {
-    const today = this.calendar.today();
+    const today = this.calendar.now().date;
     validateStayLength(option.arrival, option.departure);
     if (option.arrival !== current.arrival && option.arrival < today) {
       throw new UnprocessableEntityException('La fecha de entrada no puede ser pasada.');
@@ -177,7 +173,7 @@ export class ReservationChangesService {
       option.departure !== reservation.departure ||
       option.roomTypeId !== reservation.roomTypeId;
     const baseAmountUsd = repriced ? await priceOf(tx, option) : reservation.baseAmountUsd;
-    await this.annulPendingRequest(tx, staff, reservation.id);
+    await annulPendingChange(tx, staff, reservation.id);
     return tx.updateReservation(reservation.id, { ...option, baseAmountUsd });
   }
 
@@ -209,26 +205,8 @@ export class ReservationChangesService {
       if (result.reason === 'role_not_allowed') throw new ForbiddenException();
       throw new ConflictException('Solo se puede cancelar una reserva confirmada.');
     }
-    await this.annulPendingRequest(tx, staff, reservation.id);
+    await annulPendingChange(tx, staff, reservation.id);
     return tx.updateReservation(reservation.id, { status: result.changes.reservation, cancellationReason });
-  }
-
-  private async annulPendingRequest(tx: ReservationsTransaction, staff: Staff, reservationId: string): Promise<void> {
-    const pending = await tx.findPendingChangeRequest(reservationId);
-    if (pending !== null) await this.resolve(tx, staff, pending.id, 'anulada');
-  }
-
-  private resolve(
-    tx: ReservationsTransaction,
-    staff: Staff,
-    requestId: string,
-    status: ChangeRequestData['status'],
-  ): Promise<ChangeRequestData> {
-    return tx.resolveChangeRequest(requestId, {
-      status,
-      resolvedBy: staff.id,
-      resolvedAt: new Date().toISOString(),
-    });
   }
 }
 
@@ -242,18 +220,6 @@ function requestedRoomOf({ roomTypeId, roomId }: StayOption): RequestedRoom {
 
 function sameStay(a: StayOption, b: StayOption): boolean {
   return a.arrival === b.arrival && a.departure === b.departure && a.guests === b.guests;
-}
-
-function requireConfirmed(reservation: ReservationData): void {
-  if (reservation.status !== ReservationState.Confirmed) {
-    throw new ConflictException('La reserva no esta confirmada.');
-  }
-}
-
-async function requireReservation(tx: ReservationsTransaction, id: string): Promise<ReservationData> {
-  const reservation = await tx.findReservation(id);
-  if (reservation === null) throw new NotFoundException('Reserva no encontrada.');
-  return reservation;
 }
 
 async function requirePendingRequest(tx: ReservationsTransaction, id: string): Promise<ChangeRequestData> {

@@ -16,7 +16,7 @@ describe('ReservationsService', () => {
   beforeEach(() => {
     store = new FakeReservations();
     const transitions = new ChangeStayStateUseCase({ validateTransition: planStayTransition });
-    service = new ReservationsService(store, { today: () => '2027-05-10' }, transitions);
+    service = new ReservationsService(store, { now: () => ({ date: '2027-05-10', time: '10:00' }) }, transitions);
   });
 
   const byRoom = (change = {}) => service.create('recepcionista', { ...stay, option: { roomId: '10' }, ...change });
@@ -42,6 +42,8 @@ describe('ReservationsService', () => {
         status: 'confirmada',
         baseAmountUsd: '220.00',
         cancellationReason: null,
+        checkedInAt: null,
+        checkedOutAt: null,
       },
     });
   });

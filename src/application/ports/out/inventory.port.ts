@@ -1,4 +1,5 @@
 import type { TypeAllocation } from '../../../domain/reservation/allocation';
+import type { HotelMoment } from '../../../domain/reservation/hotel-moment';
 import type { RoomState } from '../../../domain/stay-state-machine';
 
 export const INVENTORY_PORT = Symbol('INVENTORY_PORT');
@@ -47,8 +48,8 @@ interface InventoryReader {
 
 export interface InventoryTransaction extends InventoryReader {
   roomsWithType(roomTypeId: string): Promise<RoomData[]>;
-  /** Active rooms of the type, with the blocks and commitments in force from `today` on. */
-  allocationOf(roomTypeId: string, today: string): Promise<TypeAllocation>;
+  /** Active rooms of the type, with the blocks and commitments in force from `now` on. */
+  allocationOf(roomTypeId: string, now: HotelMoment): Promise<TypeAllocation>;
   saveRoomType(data: InventoryWrite<RoomTypeData>): Promise<RoomTypeData>;
   saveRoom(data: InventoryWrite<RoomData>): Promise<RoomData>;
   saveBlock(data: InventoryWrite<RoomBlockData>): Promise<RoomBlockData>;

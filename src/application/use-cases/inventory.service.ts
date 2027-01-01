@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { canAllocate } from '../../domain/reservation/allocation';
-import type { RoomState, StaffRole } from '../../domain/stay-state-machine';
+import { RoomState } from '../../domain/stay-state-machine';
+import type { StaffRole } from '../../domain/stay-state-machine';
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
 import { INVENTORY_PORT } from '../ports/out/inventory.port';
@@ -116,6 +117,13 @@ export class InventoryService {
         description: input.description === undefined ? current.description : input.description,
         active: input.active ?? current.active,
       };
+      // A guest can stay past the reserved nights, when no commitment holds the room any more.
+      if (
+        current.operationalState === RoomState.Occupied &&
+        (!updated.active || updated.roomTypeId !== current.roomTypeId)
+      ) {
+        throw new ConflictException('No se puede desactivar ni cambiar de tipo una habitacion ocupada.');
+      }
       const type = requireRecord(await tx.findRoomType(updated.roomTypeId), 'Tipo de habitacion');
       if (!type.active && (updated.roomTypeId !== current.roomTypeId || (!current.active && updated.active))) {
         throw new ConflictException('El tipo de habitacion esta desactivado.');
@@ -184,13 +192,13 @@ export class InventoryService {
 
   // RF-065: runs on the data already changed by the transaction, so a rejection also rolls the change back.
   private async assertCommitmentsFit(tx: InventoryTransaction, roomTypeId: string): Promise<void> {
-    if (!canAllocate(await tx.allocationOf(roomTypeId, this.calendar.today()))) {
+    if (!canAllocate(await tx.allocationOf(roomTypeId, this.calendar.now()))) {
       throw new ConflictException('El cambio dejaria sin habitacion compatible a una reserva confirmada.');
     }
   }
 
   private assertBlockStart(startsOn: string): void {
-    if (startsOn < this.calendar.today()) {
+    if (startsOn < this.calendar.now().date) {
       throw new UnprocessableEntityException('El bloqueo no puede empezar en una fecha pasada.');
     }
   }

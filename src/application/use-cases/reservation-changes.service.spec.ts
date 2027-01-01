@@ -20,6 +20,8 @@ const reservation: ReservationData = {
   status: ReservationState.Confirmed,
   baseAmountUsd: '50.00',
   cancellationReason: null,
+  checkedInAt: null,
+  checkedOutAt: null,
 };
 // Takes the only room from the 12th on, so that extending the first reservation has no availability.
 const next: ReservationData = { ...reservation, id: '2', arrival: '2027-05-12', departure: '2027-05-14' };
@@ -33,7 +35,7 @@ describe('ReservationChangesService', () => {
     store.reservations = [reservation];
     store.rates = ['10', '11', '12'].map((day) => ({ night: `2027-05-${day}`, amountUsd: '100.00' }));
     const transitions = new ChangeStayStateUseCase({ validateTransition: planStayTransition });
-    service = new ReservationChangesService(store, { today: () => '2027-05-09' }, transitions);
+    service = new ReservationChangesService(store, { now: () => ({ date: '2027-05-09', time: '10:00' }) }, transitions);
   });
 
   async function expectRejection(operation: Promise<unknown>, status: number): Promise<void> {

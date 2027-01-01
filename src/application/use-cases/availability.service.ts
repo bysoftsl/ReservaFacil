@@ -33,8 +33,8 @@ export class AvailabilityService {
   ) {}
 
   async find({ arrival, departure, guests, roomTypeId }: AvailabilityQuery): Promise<RoomTypeAvailability[]> {
-    const today = this.calendar.today();
-    validateStayDates(arrival, departure, today);
+    const now = this.calendar.now();
+    validateStayDates(arrival, departure, now.date);
     if (roomTypeId !== undefined) {
       const type = await this.availability.findRoomType(roomTypeId);
       if (type === null) throw new NotFoundException('Tipo de habitacion no encontrado.');
@@ -44,9 +44,7 @@ export class AvailabilityService {
     }
 
     const stay = { arrival, departure, guests };
-    const candidates = (await this.availability.load(today, roomTypeId)).filter(
-      ({ type }) => type.maxCapacity >= guests,
-    );
+    const candidates = (await this.availability.load(now, roomTypeId)).filter(({ type }) => type.maxCapacity >= guests);
     return Promise.all(
       candidates.map(async ({ type, rooms, allocation }) => {
         const available = new Set(findAvailableRooms(allocation, stay));

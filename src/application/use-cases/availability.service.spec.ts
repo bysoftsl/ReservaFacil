@@ -28,7 +28,11 @@ function createService() {
   const calculateBase = jest.fn<RoomRatesService['calculateBase']>().mockResolvedValue(price);
   const rates = { calculateBase } as unknown as RoomRatesService;
   return {
-    service: new AvailabilityService({ load, findRoomType }, { today: () => '2027-05-10' }, rates),
+    service: new AvailabilityService(
+      { load, findRoomType },
+      { now: () => ({ date: '2027-05-10', time: '10:00' }) },
+      rates,
+    ),
     load,
     calculateBase,
   };
@@ -45,7 +49,7 @@ describe('AvailabilityService', () => {
   it('offers a compatible room with its price, even while it is being cleaned today (CA-018)', async () => {
     const { service, load, calculateBase } = createService();
     await expect(service.find(query)).resolves.toEqual([{ type, rooms: [room], additionalReservations: 1, price }]);
-    expect(load).toHaveBeenCalledWith('2027-05-10', undefined);
+    expect(load).toHaveBeenCalledWith({ date: '2027-05-10', time: '10:00' }, undefined);
     expect(calculateBase).toHaveBeenCalledWith('1', '2027-05-10', '2027-05-12');
   });
 
