@@ -7,6 +7,13 @@
 1. Define las variables de [.env.example](../.env.example). En el servidor: `NODE_ENV=production`, `HOST=127.0.0.1`, `JWT_EXPIRES_IN=8h` y un `JWT_SECRET` propio.
 2. Haz una copia de la base y ejecuta `npm run migration:run` **antes** de arrancar cada versión nueva.
 3. Arranca con `npm run start:prod`. Comprueba que `/health` responde `200`.
+4. Solo la primera vez, crea el administrador con `npm run crear:admin`. No uses `npm run seed:admin`: su contraseña es conocida.
+
+### Primer administrador
+
+`npm run crear:admin` pide el usuario y la contraseña en la terminal, sin mostrarla. Necesita la aplicación compilada (`npm run build`) y las migraciones ejecutadas. No acepta los datos como argumentos ni desde un archivo, para que no queden en el historial.
+
+Solo funciona si no hay ningún administrador activo. Las demás cuentas se crean con `POST /api/v1/usuarios`. Queda registrado en la auditoría, sin cuenta responsable porque nadie ha iniciado sesión.
 
 ## TLS
 
