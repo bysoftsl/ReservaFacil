@@ -24,7 +24,7 @@ Migraciones (compilan antes de ejecutarse): `npm run migration:generate -- src/i
 
 `DB_TYPE` admite `mysql` (predeterminado) o `mariadb`: selecciona el motor real para evitar diferencias falsas al generar migraciones. Las columnas `DATE` se leen como cadenas de calendario, sin conversión de zona horaria; las marcas `DATETIME(3)` se serializan en UTC.
 
-Administrador de desarrollo: con la base migrada, `npm run seed:admin` crea el usuario `admin` (rol `administrador`) con la contraseña conocida definida en `src/scripts/seed-admin.ts`, guardada con bcrypt (10 rondas). Si `admin` ya existe no cambia nada y, con `NODE_ENV=production`, se niega a ejecutarse.
+Administrador de desarrollo: con la base migrada, `npm run seed:admin` crea el usuario `admin` (rol `administrador`) con la contraseña conocida definida en `src/scripts/seed-admin.ts`, guardada con bcrypt (10 rondas). Si `admin` ya existe no cambia nada y, con `NODE_ENV=production`, se niega a ejecutarse. En producción se usa [`npm run crear:admin`](./operacion.md#primer-administrador), que pide los datos en la terminal.
 
 Inicio de sesión: `POST http://localhost:3000/api/v1/auth/login` con `{"username":"admin","password":"..."}` devuelve `200` con `{"accessToken":"<JWT>","tokenType":"Bearer","expiresIn":28800}`. Las credenciales no aceptadas (cuenta inexistente, inactiva o contraseña incorrecta) reciben el mismo `400` genérico.
 
