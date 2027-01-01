@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { HttpException } from '@nestjs/common';
 import type { CommittedStay } from '../../domain/reservation/allocation';
 import { planStayTransition, RoomState } from '../../domain/stay-state-machine';
@@ -41,6 +41,7 @@ class FakeInventory implements InventoryPort {
   findBlock = async (id: string) => this.blocks.get(id) ?? null;
   listRoomTypes = async () => [...this.types.values()];
   listRooms = async () => [...this.rooms.values()];
+  listBlocks = jest.fn<InventoryPort['listBlocks']>(async () => [...this.blocks.values()]);
   roomsWithType = async (id: string) => [...this.rooms.values()].filter((room) => room.roomTypeId === id);
   saveRoomType = async (data: InventoryWrite<RoomTypeData>) => this.save(this.types, data);
   saveRoom = async (data: InventoryWrite<RoomData>) => this.save(this.rooms, data);
@@ -128,6 +129,12 @@ describe('InventoryService', () => {
     await expectRejection(service.updateRoomType('1', { active: false }), 409, /habitaciones activas/);
     store.rooms.set('10', { ...room, active: false });
     await expect(service.updateRoomType('1', { active: false })).resolves.toMatchObject({ active: false });
+  });
+
+  it('lists blocks as of the date of the hotel (RF-076)', async () => {
+    const query = { limit: 5, roomId: '10', status: 'vigente' } as const;
+    await expect(service.listBlocks(query)).resolves.toEqual([block]);
+    expect(store.listBlocks).toHaveBeenCalledWith(query, '2027-01-05');
   });
 
   describe('rooms', () => {

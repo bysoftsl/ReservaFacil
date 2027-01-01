@@ -17,6 +17,7 @@ import type {
   InventoryPort,
   InventoryTransaction,
   RoomBlockData,
+  RoomBlockQuery,
   RoomData,
   RoomTypeData,
 } from '../ports/out/inventory.port';
@@ -42,6 +43,11 @@ export class InventoryService {
 
   listRooms(page: InventoryPageRequest): Promise<RoomData[]> {
     return this.inventory.listRooms(page);
+  }
+
+  /** RF-076. */
+  listBlocks(query: RoomBlockQuery): Promise<RoomBlockData[]> {
+    return this.inventory.listBlocks(query, this.calendar.now().date);
   }
 
   async getRoomType(id: string): Promise<RoomTypeData> {

@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 import { StaffAccountsService } from '../../../application/use-cases/staff-accounts.service';
 import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
+import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { CreateStaffAccountDto, UpdateStaffAccountDto } from './staff-account.dto';
 import { Contract } from '../openapi/contract.decorator';
 
@@ -11,6 +12,12 @@ import { Contract } from '../openapi/contract.decorator';
 @Roles('administrador')
 export class StaffAccountsController {
   constructor(private readonly accounts: StaffAccountsService) {}
+
+  @Get()
+  @Contract('Lista las cuentas', { 200: 'PaginaUsuarios' })
+  async list(@Query() query: InventoryPageDto) {
+    return toPage(await this.accounts.list(readPage(query, 'accounts')), query.limit, 'accounts');
+  }
 
   @Get(':id')
   @Contract('Consulta una cuenta', { 200: 'Usuario' })

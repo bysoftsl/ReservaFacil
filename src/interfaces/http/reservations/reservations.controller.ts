@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { ReservationsService } from '../../../application/use-cases/reservations.service';
 import type { ReservationOutcome } from '../../../application/use-cases/reservations.service';
@@ -7,9 +8,11 @@ import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorator
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
 import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
-import { ReservationListDto } from './reservation-change.dto';
+import { ReservationListDto, ReservationSearchDto } from './reservation-change.dto';
 import { CreateReservationDto, toReservationRequest, toReservationResponse } from './reservation.dto';
 import { Contract } from '../openapi/contract.decorator';
+
+const INCLUDED_LIMITS = 'Los límites de fechas se incluyen.';
 
 @Controller()
 @Roles('administrador', 'recepcionista')
@@ -50,12 +53,25 @@ export class ReservationsController {
   }
 
   @Get('reservas')
-  @Contract('Lista las reservas', { 200: 'PaginaReservas' })
+  @Contract('Lista las reservas', { 200: 'PaginaReservas' }, { description: INCLUDED_LIMITS })
   @AuditedList('reserva')
-  async list(@Query() query: ReservationListDto) {
-    const collection = `reservations:${query.status ?? ''}`;
-    const rows = await this.reservations.listReservations({ ...readPage(query, collection), status: query.status });
-    return toPage(rows.map(toReservationResponse), query.limit, collection);
+  list(@Query() query: ReservationListDto) {
+    return this.pageOf(query);
+  }
+
+  /** RF-077. Not a `GET`, because names and identity documents must not be part of an address (RNF-007). */
+  @Post('reservas/busquedas')
+  @Contract(
+    'Busca reservas por huésped o habitación',
+    { 200: 'PaginaReservas' },
+    {
+      description: `Cada palabra de \`text\` debe estar en el nombre o el documento del titular, o ser el número de la habitación. ${INCLUDED_LIMITS}`,
+    },
+  )
+  @AuditedList('reserva')
+  @HttpCode(200)
+  search(@Body() body: ReservationSearchDto) {
+    return this.pageOf(body, body.text);
   }
 
   @Get('reservas/:id')
@@ -73,5 +89,15 @@ export class ReservationsController {
     const rows = await this.reservations.listPrices(id, readPage(query, collection));
     const items = rows.map((price) => ({ ...price, currency: 'USD' }));
     return toPage(items, query.limit, collection);
+  }
+
+  private async pageOf(query: ReservationListDto, text?: string) {
+    const { status, arrivalFrom, arrivalTo, departureFrom, departureTo } = query;
+    const filters = { status, arrivalFrom, arrivalTo, departureFrom, departureTo };
+    // The cursor can be read by anybody who sees it, so it has a digest instead of the text.
+    const digest = text === undefined ? [] : [createHash('sha256').update(text).digest('base64url')];
+    const collection = ['reservations', ...Object.values(filters).map((value) => value ?? ''), ...digest].join(':');
+    const rows = await this.reservations.listReservations({ ...readPage(query, collection), ...filters, text });
+    return toPage(rows.map(toReservationResponse), query.limit, collection);
   }
 }

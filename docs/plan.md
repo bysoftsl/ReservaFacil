@@ -83,6 +83,7 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | Método y ruta (relativa al prefijo) | Roles | Éxito y errores específicos |
 | --- | --- | --- |
 | `POST /auth/login` | Público | `200` JWT; `400` para credenciales no aceptadas, con mensaje genérico según el contrato. |
+| `GET /usuarios` | Administrador | `200` lista paginada de cuentas activas e inactivas (RF-075). |
 | `POST /usuarios`; `GET /usuarios/{id}` | Administrador | `201` con `Location`; `200` detalle; `409` si ya existe el nombre al crear. No exponer hashes. |
 | `PATCH /usuarios/{id}`; `POST /usuarios/{id}/desactivar` | Administrador | `200` al actualizar; `204` al desactivar. |
 | `GET /tipos-habitacion`, `GET /tipos-habitacion/{id}`; `GET /habitaciones`, `GET /habitaciones/{id}` | Ambos | `200` lista o detalle. |
@@ -90,10 +91,12 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | `PATCH /tipos-habitacion/{id}`; `PATCH /habitaciones/{id}`; `POST /tipos-habitacion/{id}/desactivar`; `POST /habitaciones/{id}/desactivar` | Administrador | `200`; `409` si compromete reservas (RF-065). El `PATCH` de datos no permite escribir el estado operativo. |
 | `PATCH /habitaciones/{id}/estado-operativo` | Ambos | `200`; `409` por transición ilegal (RF-014-bis); `403` si Recepción intenta poner o quitar el estado fuera de servicio. |
 | `POST /habitaciones/{id}/bloqueos`; `PATCH /bloqueos/{id}`; `DELETE /bloqueos/{id}` | Administrador | `201` con `Location`, `200` al editar o `204` al desbloquear sin cuerpo; `409` si compromete reservas; `422` por rango inválido. El desbloqueo conserva historial. |
+| `GET /bloqueos?roomId=&status=` | Ambos | `200` lista paginada; `status`: `vigente` o `cerrado` (RF-076). |
 | `GET /bloqueos/{id}` | Ambos | `200` detalle del bloqueo, incluido su historial de liberación. |
 | `GET /disponibilidad` | Ambos | `200` incluso sin resultados; `422` si el intervalo o la cantidad es inválido para la opción. |
 | `POST /reservas` | Ambos | `201` con `Location` de la **reserva** o de la **solicitud en espera** (RF-030); `409` por tarifas inválidas (RF-074); `422` por fechas o capacidad inválidas. |
 | `GET /reservas`; `GET /reservas/{id}` | Ambos | `200` lista o detalle dentro de los permisos; auditar las consultas de datos de huéspedes. |
+| `GET /reservas?status=&arrivalFrom=&arrivalTo=&departureFrom=&departureTo=`; `POST /reservas/busquedas` | Ambos | `200` lista paginada (RF-077). La búsqueda recibe `text` y los mismos filtros en el cuerpo, para que no haya datos personales en la dirección. |
 | `PUT /reservas/{id}/habitacion`; `PATCH /reservas/{id}` | Ambos | Asignación: `200` o `409` por conflicto de disponibilidad o estado. Cambio: `200` si se aplicó, incluso si el Administrador cancela y pasa a espera conforme a RF-035; `201` con `Location` si Recepción crea una solicitud pendiente. `409` si el estado o las tarifas impiden la operación; `422` por fechas o capacidad inválidas. |
 | `GET /solicitudes-de-cambio/{id}`; `GET /solicitudes-de-cambio`; `POST /solicitudes-de-cambio/{id}/aprobar`; `POST /solicitudes-de-cambio/{id}/rechazar` | Detalle: Administrador o solicitante (propuesta); listado, aprobación y rechazo: Administrador | `200`; al aprobar, la respuesta distingue si se actualizó la reserva o si se canceló y se creó la solicitud en espera. `409` por estado incompatible o RF-074. El rechazo no cambia la reserva. |
 | `POST /reservas/{id}/cancelar` | Administrador | `200`; `409` si no está confirmada. No devuelve ni autoriza dinero. |
@@ -136,6 +139,10 @@ Publicar el contrato OpenAPI desde el adaptador HTTP con `@nestjs/swagger`. Pref
 | Finanzas y auditoría | **Tarea 15 — Auditoría funcional** | Instrumentar los eventos exigidos al añadir cada operación y cerrar la cobertura aquí; lectura exclusiva del Administrador y filtrado de datos sensibles. |
 | Validación final | **Tarea 16 — Contratos y pruebas de extremo a extremo** | Comparar OpenAPI con respuestas reales; ejecutar Jest para dominio y aplicación y Playwright para flujos HTTP, sin simular MySQL en pruebas de integridad. |
 | Validación final | **Tarea 17 — Operabilidad y aceptación** | Tras acordar PA-013, ejecutar CA-068 (10 usuarios; al menos 95 % de consultas en 5 s o menos) y CA-069 (restauración y pérdida de datos de hasta 1 h cada una). Validar TLS y registros correlacionados; no usar datos reales antes de las revisiones de PA-011 y PA-012. |
+| Interfaz web | **Tarea 18 — Listados para la interfaz** | Listar cuentas y bloqueos, y filtrar y buscar reservas (RF-075 a RF-077); verificar CA-098 a CA-101. |
+| Interfaz web | **Tarea 19 — Acceso, Hoy, Reservas y Nueva** | Base de `web/` servida por la aplicación, inicio de sesión y flujos diarios de recepción. |
+| Interfaz web | **Tarea 20 — Habitaciones y lista de espera** | Estados de limpieza, bloqueos y solicitudes en espera. |
+| Interfaz web | **Tarea 21 — Administración** | Cambios por aprobar, tipos, tarifas, impuestos, personal y auditoría. |
 
 ## 5. Decisiones técnicas (ADRs)
 

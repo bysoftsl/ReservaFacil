@@ -7,12 +7,19 @@ const account: StaffAccount = { id: '7', username: 'recepcion', role: 'recepcion
 
 function createService(stored: StaffAccount | null, administrators = ['1']) {
   const find = jest.fn<StaffAccountsPort['find']>().mockResolvedValue(stored);
+  const list = jest.fn<StaffAccountsPort['list']>().mockResolvedValue([account]);
   const create = jest.fn<StaffAccountsPort['create']>().mockResolvedValue(account);
   const update = jest.fn<StaffAccountsTransaction['update']>().mockResolvedValue(stored);
   const transaction: StaffAccountsPort['transaction'] = (operation) =>
     operation({ update, lockActiveAdministrators: async () => administrators });
   const hash = jest.fn<(password: string) => Promise<string>>().mockResolvedValue('hashed');
-  return { service: new StaffAccountsService({ find, create, transaction }, { hash }), create, update, hash };
+  return {
+    service: new StaffAccountsService({ list, find, create, transaction }, { hash }),
+    list,
+    create,
+    update,
+    hash,
+  };
 }
 
 describe('StaffAccountsService', () => {
@@ -21,6 +28,13 @@ describe('StaffAccountsService', () => {
 
     await service.create({ username: 'recepcion', password: 'una-clave-larga', role: 'recepcionista' });
     expect(create).toHaveBeenCalledWith({ username: 'recepcion', passwordHash: 'hashed', role: 'recepcionista' });
+  });
+
+  it('lists the accounts of the requested page (RF-075)', async () => {
+    const { service, list } = createService(null);
+
+    await expect(service.list({ limit: 2, after: '5' })).resolves.toEqual([account]);
+    expect(list).toHaveBeenCalledWith({ limit: 2, after: '5' });
   });
 
   it('hashes a new password, and leaves the stored one alone when none is sent (RF-005)', async () => {

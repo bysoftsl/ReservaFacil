@@ -1,4 +1,5 @@
 import type { StaffRole } from '../../../domain/stay-state-machine';
+import type { InventoryPageRequest } from './inventory.port';
 
 export const STAFF_ACCOUNTS_PORT = Symbol('STAFF_ACCOUNTS_PORT');
 
@@ -25,6 +26,8 @@ export interface StaffAccountsTransaction {
 }
 
 export interface StaffAccountsPort {
+  /** In order of creation, with one more than `limit` when there is another page. */
+  list(page: InventoryPageRequest): Promise<StaffAccount[]>;
   find(id: string): Promise<StaffAccount | null>;
   /** Rejects with a conflict when the username is taken. */
   create(data: { username: string; passwordHash: string; role: StaffRole }): Promise<StaffAccount>;

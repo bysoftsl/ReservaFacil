@@ -1,15 +1,33 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
 import { InventoryService } from '../../../application/use-cases/inventory.service';
 import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
-import { UpdateRoomBlockDto } from './room-block.dto';
+import { readPage, toPage } from './inventory-page.dto';
+import { RoomBlockListDto, UpdateRoomBlockDto } from './room-block.dto';
 import { Contract } from '../openapi/contract.decorator';
 
 @Controller('bloqueos')
 @Roles('administrador')
 export class RoomBlocksController {
   constructor(private readonly inventory: InventoryService) {}
+
+  @Get()
+  @Contract(
+    'Lista los bloqueos',
+    { 200: 'PaginaBloqueos' },
+    {
+      description:
+        '`vigente` incluye los que aún no han empezado; `cerrado`, los liberados y los terminados. Sin `status`, todos.',
+    },
+  )
+  @Roles('administrador', 'recepcionista')
+  async list(@Query() query: RoomBlockListDto) {
+    const { roomId, status } = query;
+    const collection = `blocks:${roomId ?? ''}:${status ?? ''}`;
+    const rows = await this.inventory.listBlocks({ ...readPage(query, collection), roomId, status });
+    return toPage(rows, query.limit, collection);
+  }
 
   @Get(':id')
   @Contract('Consulta un bloqueo', { 200: 'Bloqueo' })

@@ -92,8 +92,15 @@ export interface ChangeRequestData extends StayOption {
   resolvedAt: string | null;
 }
 
+/** Every limit is a hotel date and is included. */
 export interface ReservationQuery extends InventoryPageRequest {
   status?: ReservationState;
+  arrivalFrom?: string;
+  arrivalTo?: string;
+  departureFrom?: string;
+  departureTo?: string;
+  /** Each word has to be in the name or the identity document of the guest, or be the number of the room. */
+  text?: string;
 }
 
 export interface WaitlistQuery extends InventoryPageRequest {

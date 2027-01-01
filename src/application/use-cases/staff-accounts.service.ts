@@ -1,5 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { StaffRole } from '../../domain/stay-state-machine';
+import type { InventoryPageRequest } from '../ports/out/inventory.port';
 import { PASSWORD_HASHER_PORT } from '../ports/out/password-hasher.port';
 import type { PasswordHasherPort } from '../ports/out/password-hasher.port';
 import { STAFF_ACCOUNTS_PORT } from '../ports/out/staff-accounts.port';
@@ -14,6 +15,11 @@ export class StaffAccountsService {
     @Inject(STAFF_ACCOUNTS_PORT) private readonly accounts: StaffAccountsPort,
     @Inject(PASSWORD_HASHER_PORT) private readonly passwordHasher: Pick<PasswordHasherPort, 'hash'>,
   ) {}
+
+  /** RF-075. */
+  list(page: InventoryPageRequest): Promise<StaffAccount[]> {
+    return this.accounts.list(page);
+  }
 
   async get(id: string): Promise<StaffAccount> {
     return requireAccount(await this.accounts.find(id));

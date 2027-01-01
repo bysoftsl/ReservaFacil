@@ -127,11 +127,13 @@ export const schemas = {
   Credenciales: object({ username: { type: 'string', minLength: 1 }, password: { type: 'string', minLength: 1 } }),
   Token: object({ accessToken: text, tokenType: only('Bearer'), expiresIn: { ...count, description: 'Segundos.' } }),
   Usuario: object({ id, username: text, role: oneOf(['administrador', 'recepcionista']), active: flag }),
+  PaginaUsuarios: page('Usuario'),
   TipoHabitacion: object({ id, name: text, description: nullable(text), maxCapacity: count, active: flag }),
   PaginaTiposHabitacion: page('TipoHabitacion'),
   Habitacion: object(room),
   PaginaHabitaciones: page('Habitacion'),
   Bloqueo: object({ id, roomId: id, startsOn: date, endsOn: nullable(date), releasedAt: nullable(instant) }),
+  PaginaBloqueos: page('Bloqueo'),
   Disponibilidad: object({
     arrival: date,
     departure: date,

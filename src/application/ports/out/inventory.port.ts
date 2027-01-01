@@ -38,12 +38,22 @@ export interface InventoryPageRequest {
   after?: string;
 }
 
+/** `vigente` is a block that is neither released nor finished, even if it has not started. */
+export type RoomBlockStatus = 'vigente' | 'cerrado';
+
+export interface RoomBlockQuery extends InventoryPageRequest {
+  roomId?: string;
+  status?: RoomBlockStatus;
+}
+
 interface InventoryReader {
   findRoomType(id: string): Promise<RoomTypeData | null>;
   findRoom(id: string): Promise<RoomData | null>;
   findBlock(id: string): Promise<RoomBlockData | null>;
   listRoomTypes(page: InventoryPageRequest): Promise<RoomTypeData[]>;
   listRooms(page: InventoryPageRequest): Promise<RoomData[]>;
+  /** `today` decides which blocks have finished. */
+  listBlocks(query: RoomBlockQuery, today: string): Promise<RoomBlockData[]>;
 }
 
 export interface InventoryTransaction extends InventoryReader {

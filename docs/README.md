@@ -38,10 +38,10 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 
 | Recurso | Operaciones |
 | --- | --- |
-| `/usuarios` | `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` (solo Administración) |
+| `/usuarios` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` (solo Administración) |
 | `/tipos-habitacion` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar` |
 | `/habitaciones` | `GET`, `POST`; `GET/PATCH /:id`; `POST /:id/desactivar`; `PATCH /:id/estado-operativo` |
-| Bloqueos | `POST /habitaciones/:id/bloqueos`; `GET/PATCH/DELETE /bloqueos/:id` |
+| Bloqueos | `POST /habitaciones/:id/bloqueos`; `GET /bloqueos?roomId=1&status=vigente`; `GET/PATCH/DELETE /bloqueos/:id` |
 
 - Administración realiza las escrituras. Recepción puede usar los `GET` y cambiar el estado operativo. Login y `/health` siguen siendo públicos. Los guards comprueban también que la cuenta continúe activa y que su rol coincida con el JWT.
 - Usuarios: `{"username":"recepcion1","password":"<12 caracteres o más>","role":"recepcionista"}`. El `PATCH` admite los mismos campos y `active`; las respuestas nunca incluyen la contraseña ni su hash. Cambiar el rol o desactivar la cuenta invalida sus tokens. No se puede desactivar ni quitar el rol al último administrador activo (`409`).
@@ -100,7 +100,8 @@ Fechas iguales, invertidas o pasadas, y estancias de más de 90 noches, devuelve
 
 | Operación en `/api/v1` | Rol |
 | --- | --- |
-| `GET /reservas?status=confirmada` | Ambos |
+| `GET /reservas?status=confirmada`, con `arrivalFrom`, `arrivalTo`, `departureFrom` y `departureTo` opcionales | Ambos |
+| `POST /reservas/busquedas` con `{"text":"andrade 101"}` y los mismos filtros | Ambos |
 | `PUT /reservas/:id/habitacion` con `{"roomId":"1"}`, para una reserva sin habitación | Ambos |
 | `PATCH /reservas/:id` con `arrival`, `departure`, `guests` y `roomId` o `roomTypeId` | Ambos |
 | `POST /reservas/:id/cancelar` con `{"reason":"..."}` opcional | Administración |
