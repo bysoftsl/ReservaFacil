@@ -172,9 +172,12 @@ export class ReservationChangesService {
       option.arrival !== reservation.arrival ||
       option.departure !== reservation.departure ||
       option.roomTypeId !== reservation.roomTypeId;
-    const baseAmountUsd = repriced ? await priceOf(tx, option) : reservation.baseAmountUsd;
     await annulPendingChange(tx, staff, reservation.id);
-    return tx.updateReservation(reservation.id, { ...option, baseAmountUsd });
+    if (!repriced) return tx.updateReservation(reservation.id, option);
+    const price = await priceOf(tx, option);
+    await tx.addPrice(reservation.id, price);
+    const { baseAmountUsd, totalUsd } = price;
+    return tx.updateReservation(reservation.id, { ...option, baseAmountUsd, totalUsd });
   }
 
   private async moveToWaitlist(

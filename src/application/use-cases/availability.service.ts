@@ -1,11 +1,12 @@
 import { Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import type { BaseAmountResult } from '../../domain/pricing/base-amount';
+import type { StayPriceResult } from '../../domain/pricing/stay-price';
 import { countAdditionalStays, findAvailableRooms } from '../../domain/reservation/allocation';
 import { AVAILABILITY_PORT } from '../ports/out/availability.port';
 import type { AvailabilityPort } from '../ports/out/availability.port';
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
 import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
+import { PricingRulesService } from './pricing-rules.service';
 import { RoomRatesService } from './room-rates.service';
 
 export interface AvailabilityQuery {
@@ -19,7 +20,7 @@ export interface RoomTypeAvailability {
   type: RoomTypeData;
   additionalReservations: number;
   rooms: RoomData[];
-  price: BaseAmountResult;
+  price: StayPriceResult;
 }
 
 const MAX_STAY_NIGHTS = 90;
@@ -30,6 +31,7 @@ export class AvailabilityService {
     @Inject(AVAILABILITY_PORT) private readonly availability: AvailabilityPort,
     @Inject(HOTEL_CALENDAR_PORT) private readonly calendar: HotelCalendarPort,
     private readonly rates: RoomRatesService,
+    private readonly rules: PricingRulesService,
   ) {}
 
   async find({ arrival, departure, guests, roomTypeId }: AvailabilityQuery): Promise<RoomTypeAvailability[]> {
@@ -45,6 +47,7 @@ export class AvailabilityService {
 
     const stay = { arrival, departure, guests };
     const candidates = (await this.availability.load(now, roomTypeId)).filter(({ type }) => type.maxCapacity >= guests);
+    const rules = await this.rules.listActive();
     return Promise.all(
       candidates.map(async ({ type, rooms, allocation }) => {
         const available = new Set(findAvailableRooms(allocation, stay));
@@ -52,7 +55,7 @@ export class AvailabilityService {
           type,
           additionalReservations: available.size === 0 ? 0 : countAdditionalStays(allocation, stay),
           rooms: rooms.filter((room) => available.has(room.id)),
-          price: await this.rates.calculateBase(type.id, arrival, departure),
+          price: await this.rates.calculatePrice(type.id, arrival, departure, rules),
         };
       }),
     );

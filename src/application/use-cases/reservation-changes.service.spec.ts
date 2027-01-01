@@ -19,6 +19,7 @@ const reservation: ReservationData = {
   roomId: '10',
   status: ReservationState.Confirmed,
   baseAmountUsd: '50.00',
+  totalUsd: '50.00',
   cancellationReason: null,
   checkedInAt: null,
   checkedOutAt: null,
@@ -81,7 +82,7 @@ describe('ReservationChangesService', () => {
     it('recalculates the amount when the dates change, without competing with itself', async () => {
       await expect(service.modify(reception, '1', { departure: '2027-05-13' })).resolves.toEqual({
         kind: 'updated',
-        reservation: { ...reservation, departure: '2027-05-13', baseAmountUsd: '300.00' },
+        reservation: { ...reservation, departure: '2027-05-13', baseAmountUsd: '300.00', totalUsd: '300.00' },
       });
     });
 

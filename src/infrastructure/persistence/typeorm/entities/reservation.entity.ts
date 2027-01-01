@@ -54,6 +54,10 @@ export class Reservation {
   @Column({ name: 'base_amount_usd', type: 'decimal', precision: 15, scale: 2 })
   baseAmountUsd!: string;
 
+  /** Total of the last version in `reservation_price`. */
+  @Column({ name: 'total_usd', type: 'decimal', precision: 19, scale: 2 })
+  totalUsd!: string;
+
   @Column({ name: 'cancellation_reason', type: 'varchar', length: 500, nullable: true })
   cancellationReason!: string | null;
 

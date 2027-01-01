@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HotelCalendarAdapter } from '../../dist/infrastructure/adapters/time/hotel-calendar.adapter.js';
 import { ReservationChangeRequest } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-change-request.entity.js';
+import { ReservationPriceLine } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price-line.entity.js';
+import { ReservationPrice } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price.entity.js';
 import { Reservation } from '../../dist/infrastructure/persistence/typeorm/entities/reservation.entity.js';
 import { RoomBlock } from '../../dist/infrastructure/persistence/typeorm/entities/room-block.entity.js';
 import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/room.entity.js';
@@ -80,7 +82,12 @@ test('check-in, check-out and no-shows (task 11)', { timeout: 60000 }, async (t)
   const scenario = (name, run) =>
     t.test(name, async () => {
       at('01', '10:00');
-      for (const repository of [changes, reservations, source.getRepository(RoomBlock)]) {
+      for (const repository of [
+        changes,
+        ...[ReservationPriceLine, ReservationPrice].map((entity) => source.getRepository(entity)),
+        reservations,
+        source.getRepository(RoomBlock),
+      ]) {
         await repository.createQueryBuilder().delete().execute();
       }
       await rooms.update(room.id, { operationalState: 'lista_para_ocupar' });

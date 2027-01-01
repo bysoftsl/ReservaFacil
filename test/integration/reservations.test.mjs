@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RESERVATIONS_PORT } from '../../dist/application/ports/out/reservations.port.js';
 import { Guest } from '../../dist/infrastructure/persistence/typeorm/entities/guest.entity.js';
+import { ReservationPriceLine } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price-line.entity.js';
+import { ReservationPrice } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price.entity.js';
 import { Reservation } from '../../dist/infrastructure/persistence/typeorm/entities/reservation.entity.js';
 import { RoomRate } from '../../dist/infrastructure/persistence/typeorm/entities/room-rate.entity.js';
 import { WaitlistRequest } from '../../dist/infrastructure/persistence/typeorm/entities/waitlist-request.entity.js';
@@ -44,7 +46,12 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
   const byRoom = { roomId: room.id };
   const byType = { roomTypeId: type.id };
   const clean = async () => {
-    for (const repository of [waitlist, reservations]) await repository.createQueryBuilder().delete().execute();
+    for (const repository of [
+      waitlist,
+      ...[ReservationPriceLine, ReservationPrice].map((entity) => source.getRepository(entity)),
+      reservations,
+    ])
+      await repository.createQueryBuilder().delete().execute();
     await guests.createQueryBuilder().delete().execute();
   };
   const counts = async () => [await reservations.count(), await waitlist.count(), await guests.count()];
@@ -77,6 +84,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         status: 'confirmada',
         guest: { ...body.guest, phone: null, email: null, notes: null },
         baseAmountUsd: '220.00',
+        totalUsd: '220.00',
         cancellationReason: null,
         checkedInAt: null,
         checkedOutAt: null,

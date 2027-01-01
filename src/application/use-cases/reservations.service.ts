@@ -1,9 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
+import type { InventoryPageRequest } from '../ports/out/inventory.port';
 import { RESERVATIONS_PORT } from '../ports/out/reservations.port';
 import type {
   GuestData,
+  PriceVersionData,
   ReservationData,
   ReservationQuery,
   ReservationsPort,
@@ -43,6 +45,11 @@ export class ReservationsService {
     const reservation = await this.reservations.findReservation(id);
     if (reservation === null) throw new NotFoundException('Reserva no encontrada.');
     return reservation;
+  }
+
+  async listPrices(id: string, page: InventoryPageRequest): Promise<PriceVersionData[]> {
+    await this.getReservation(id);
+    return this.reservations.listPrices(id, page);
   }
 
   /** Confirms the reservation or, only when there is no room for it, registers a waiting request (RF-030). */

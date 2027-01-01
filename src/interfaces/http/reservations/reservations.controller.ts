@@ -4,7 +4,7 @@ import { ReservationsService } from '../../../application/use-cases/reservations
 import { CurrentStaff, Roles } from '../../../infrastructure/auth/auth.decorators';
 import type { AuthenticatedStaff } from '../../../infrastructure/auth/auth.decorators';
 import { IdParamsDto } from '../id.dto';
-import { readPage, toPage } from '../inventory/inventory-page.dto';
+import { InventoryPageDto, readPage, toPage } from '../inventory/inventory-page.dto';
 import { ReservationListDto } from './reservation-change.dto';
 import { CreateReservationDto, toReservationRequest, toReservationResponse } from './reservation.dto';
 
@@ -38,5 +38,14 @@ export class ReservationsController {
   @Get('reservas/:id')
   async getReservation(@Param() { id }: IdParamsDto) {
     return toReservationResponse(await this.reservations.getReservation(id));
+  }
+
+  /** Every price accepted for the reservation; the last one is in force. */
+  @Get('reservas/:id/importes')
+  async listPrices(@Param() { id }: IdParamsDto, @Query() query: InventoryPageDto) {
+    const collection = `prices:${id}`;
+    const rows = await this.reservations.listPrices(id, readPage(query, collection));
+    const items = rows.map((price) => ({ ...price, currency: 'USD' }));
+    return toPage(items, query.limit, collection);
   }
 }

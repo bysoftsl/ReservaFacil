@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, MoreThan } from 'typeorm';
 import type { EntityManager } from 'typeorm';
+import type { InventoryPageRequest } from '../../../application/ports/out/inventory.port';
 import type {
   ChangeRequestData,
   ChangeRequestQuery,
   GuestData,
+  PriceVersionData,
   ReservationData,
   ReservationQuery,
   ReservationsPort,
@@ -15,12 +17,15 @@ import type {
 } from '../../../application/ports/out/reservations.port';
 import { Guest } from './entities/guest.entity';
 import { ReservationChangeRequest } from './entities/reservation-change-request.entity';
+import { ReservationPriceLine } from './entities/reservation-price-line.entity';
+import { ReservationPrice } from './entities/reservation-price.entity';
 import { Reservation } from './entities/reservation.entity';
 import { RoomType } from './entities/room-type.entity';
 import { Room } from './entities/room.entity';
 import { WaitlistRequest } from './entities/waitlist-request.entity';
 import { inventoryTransaction } from './inventory-transaction';
 import { loadAllocation } from './load-allocation';
+import { listActiveRules, readRuleValue } from './pricing-rules.repository';
 import { listRates } from './room-rates.repository';
 
 const lock = { mode: 'pessimistic_write' } as const;
@@ -41,6 +46,17 @@ export class TypeOrmReservationsRepository implements ReservationsPort {
       take: limit + 1,
     });
     return rows.map(toReservation);
+  }
+
+  async listPrices(reservationId: string, { after, limit }: InventoryPageRequest): Promise<PriceVersionData[]> {
+    const rows = await this.dataSource.manager.find(ReservationPrice, {
+      where: { reservationId, ...(after ? { id: MoreThan(after) } : {}) },
+      relations: { lines: true },
+      // Ordering by the lines here would make `take` count lines instead of prices.
+      order: { id: 'ASC' },
+      take: limit + 1,
+    });
+    return rows.map(toPriceVersion);
   }
 
   async findChangeRequest(id: string): Promise<ChangeRequestData | null> {
@@ -84,11 +100,39 @@ function bindTransaction(manager: EntityManager): ReservationsTransaction {
     findRoomType: (id) => manager.findOne(RoomType, { where: { id }, lock }),
     allocationOf: (roomTypeId, now, except) => loadAllocation(manager, roomTypeId, now, true, except),
     ratesOf: (roomTypeId, from, to) => listRates(manager, { roomTypeId, from, to }),
-    async createReservation({ status, baseAmountUsd, cancellationReason, checkedInAt, checkedOutAt, ...stay }) {
+    activePricingRules: () => listActiveRules(manager),
+    async addPrice(reservationId, { nights, baseAmountUsd, concepts, totalUsd }) {
+      const version = (await manager.maximum(ReservationPrice, 'version', { reservationId })) ?? 0;
+      const price = await manager.save(
+        ReservationPrice,
+        manager.create(ReservationPrice, {
+          reservationId,
+          version: version + 1,
+          createdAt: new Date(),
+          baseAmountUsd,
+          totalUsd,
+        }),
+      );
+      const lines = [...nights.map((night) => ({ kind: 'noche' as const, ...night })), ...concepts];
+      await manager.insert(
+        ReservationPriceLine,
+        lines.map((line, position) => ({ ...line, priceId: price.id, position })),
+      );
+    },
+    async createReservation({
+      status,
+      baseAmountUsd,
+      totalUsd,
+      cancellationReason,
+      checkedInAt,
+      checkedOutAt,
+      ...stay
+    }) {
       const row = manager.create(Reservation, {
         ...(await saveStay(manager, stay)),
         status,
         baseAmountUsd,
+        totalUsd,
         cancellationReason,
         checkedInAt: toDate(checkedInAt),
         checkedOutAt: toDate(checkedOutAt),
@@ -215,15 +259,36 @@ async function saveStay(manager: EntityManager, { guest, arrival, departure, gue
 }
 
 function toReservation(row: Reservation): ReservationData {
-  const { id, status, baseAmountUsd, cancellationReason } = row;
+  const { id, status, baseAmountUsd, totalUsd, cancellationReason } = row;
   return {
     id,
     ...toStay(row),
     status,
     baseAmountUsd,
+    totalUsd,
     cancellationReason,
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
     checkedOutAt: row.checkedOutAt?.toISOString() ?? null,
+  };
+}
+
+function toPriceVersion(row: ReservationPrice): PriceVersionData {
+  const { id, version, createdAt, baseAmountUsd, totalUsd } = row;
+  const lines = [...row.lines].sort((a, b) => a.position - b.position);
+  return {
+    id,
+    version,
+    createdAt: createdAt.toISOString(),
+    nights: lines.flatMap(({ night, amountUsd }) => (night === null ? [] : [{ night, amountUsd }])),
+    baseAmountUsd,
+    concepts: lines.flatMap(({ kind, ruleId, name, mode, value, appliesToCharges, amountUsd }) => {
+      if (kind === 'noche') return [];
+      if (ruleId === null || name === null || mode === null || value === null || appliesToCharges === null) {
+        throw new Error(`The price ${id} has an incomplete concept.`);
+      }
+      return [{ ruleId, kind, name, mode, value: readRuleValue(mode, value), appliesToCharges, amountUsd }];
+    }),
+    totalUsd,
   };
 }
 

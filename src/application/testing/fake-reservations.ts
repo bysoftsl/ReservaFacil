@@ -1,4 +1,5 @@
 import type { NightlyRate } from '../../domain/pricing/base-amount';
+import type { PricingRule, StayPrice } from '../../domain/pricing/stay-price';
 import type { TypeAllocation } from '../../domain/reservation/allocation';
 import type { HotelMoment } from '../../domain/reservation/hotel-moment';
 import { ReservationState, RoomState } from '../../domain/stay-state-machine';
@@ -6,6 +7,7 @@ import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
 import type {
   ChangeRequestData,
   GuestData,
+  PriceVersionData,
   ReservationData,
   ReservationsPort,
   ReservationsTransaction,
@@ -30,6 +32,8 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
     { night: '2027-05-10', amountUsd: '100.00' },
     { night: '2027-05-11', amountUsd: '120.00' },
   ];
+  rules: PricingRule[] = [];
+  prices: PriceVersionData[] = [];
   reservations: ReservationData[] = [];
   waitlist: WaitlistRequestData[] = [];
   changeRequests: ChangeRequestData[] = [];
@@ -54,6 +58,11 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
     ),
   });
   ratesOf = async () => this.rates;
+  activePricingRules = async () => this.rules;
+  listPrices = async () => this.prices;
+  addPrice = async (_reservationId: string, price: StayPrice) => {
+    append(this.prices, { ...price, version: this.prices.length + 1, createdAt: new Date().toISOString() });
+  };
 
   createReservation = async (data: Omit<ReservationData, 'id'>) => append(this.reservations, data);
   createWaitlistRequest = async (data: Omit<WaitlistRequestData, 'id'>) => append(this.waitlist, data);
@@ -69,9 +78,10 @@ export class FakeReservations implements ReservationsPort, ReservationsTransacti
     patch(this.changeRequests, id, resolution);
 
   async transaction<T>(operation: (tx: ReservationsTransaction) => Promise<T>): Promise<T> {
-    const { room, reservations, waitlist, changeRequests } = this;
+    const { room, prices, reservations, waitlist, changeRequests } = this;
     const before = {
       room,
+      prices: [...prices],
       reservations: [...reservations],
       waitlist: [...waitlist],
       changeRequests: [...changeRequests],

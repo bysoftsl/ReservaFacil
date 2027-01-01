@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { calculateBaseAmount, fromCents, nightsBetween, toCents } from '../../domain/pricing/base-amount';
-import type { BaseAmountResult } from '../../domain/pricing/base-amount';
+import { fromCents, nightsBetween, toCents } from '../../domain/pricing/base-amount';
+import { calculateStayPrice } from '../../domain/pricing/stay-price';
+import type { PricingRule, StayPriceResult } from '../../domain/pricing/stay-price';
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
 import { ROOM_RATES_PORT } from '../ports/out/room-rates.port';
@@ -50,9 +51,15 @@ export class RoomRatesService {
     return { ...rate, amountUsd: amount };
   }
 
-  /** RF-046 and RF-074. The caller must have validated the dates of the stay (RF-064). */
-  async calculateBase(roomTypeId: string, arrival: string, departure: string): Promise<BaseAmountResult> {
-    return calculateBaseAmount(arrival, departure, await this.rates.list({ roomTypeId, from: arrival, to: departure }));
+  /** RF-046, RF-048 and RF-074. The caller must have validated the dates of the stay (RF-064). */
+  async calculatePrice(
+    roomTypeId: string,
+    arrival: string,
+    departure: string,
+    rules: readonly PricingRule[],
+  ): Promise<StayPriceResult> {
+    const rates = await this.rates.list({ roomTypeId, from: arrival, to: departure });
+    return calculateStayPrice(arrival, departure, rates, rules);
   }
 
   private createNights(roomTypeId: string, nights: string[], amountUsd: string): Promise<RoomRateData[]> {

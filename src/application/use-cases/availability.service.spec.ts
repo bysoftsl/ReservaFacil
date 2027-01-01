@@ -4,6 +4,7 @@ import { RoomState } from '../../domain/stay-state-machine';
 import type { AvailabilityPort } from '../ports/out/availability.port';
 import type { RoomData, RoomTypeData } from '../ports/out/inventory.port';
 import { AvailabilityService } from './availability.service';
+import type { PricingRulesService } from './pricing-rules.service';
 import type { RoomRatesService } from './room-rates.service';
 
 const type: RoomTypeData = { id: '1', name: 'Doble', description: null, maxCapacity: 3, active: true };
@@ -17,7 +18,7 @@ const room: RoomData = {
   active: true,
   operationalState: RoomState.Cleaning,
 };
-const price = { ok: true as const, baseAmountUsd: '200.00' };
+const price = { ok: true as const, nights: [], baseAmountUsd: '200.00', concepts: [], totalUsd: '200.00' };
 const query = { arrival: '2027-05-10', departure: '2027-05-12', guests: 2 };
 
 function createService() {
@@ -25,16 +26,17 @@ function createService() {
     .fn<AvailabilityPort['load']>()
     .mockResolvedValue([{ type, rooms: [room], allocation: { rooms: [room], blocks: [], stays: [] } }]);
   const findRoomType = async (id: string) => (id === '1' ? type : null);
-  const calculateBase = jest.fn<RoomRatesService['calculateBase']>().mockResolvedValue(price);
-  const rates = { calculateBase } as unknown as RoomRatesService;
+  const calculatePrice = jest.fn<RoomRatesService['calculatePrice']>().mockResolvedValue(price);
+  const rates = { calculatePrice } as unknown as RoomRatesService;
   return {
     service: new AvailabilityService(
       { load, findRoomType },
       { now: () => ({ date: '2027-05-10', time: '10:00' }) },
       rates,
+      { listActive: async () => [] } as unknown as PricingRulesService,
     ),
     load,
-    calculateBase,
+    calculatePrice,
   };
 }
 
@@ -47,16 +49,16 @@ async function statusOf(operation: Promise<unknown>): Promise<number | undefined
 
 describe('AvailabilityService', () => {
   it('offers a compatible room with its price, even while it is being cleaned today (CA-018)', async () => {
-    const { service, load, calculateBase } = createService();
+    const { service, load, calculatePrice } = createService();
     await expect(service.find(query)).resolves.toEqual([{ type, rooms: [room], additionalReservations: 1, price }]);
     expect(load).toHaveBeenCalledWith({ date: '2027-05-10', time: '10:00' }, undefined);
-    expect(calculateBase).toHaveBeenCalledWith('1', '2027-05-10', '2027-05-12');
+    expect(calculatePrice).toHaveBeenCalledWith('1', '2027-05-10', '2027-05-12', []);
   });
 
   it('keeps the availability when a night has no rate', async () => {
-    const { service, calculateBase } = createService();
+    const { service, calculatePrice } = createService();
     const missing = { ok: false as const, problems: [{ night: '2027-05-11', reason: 'tarifa_ausente' as const }] };
-    calculateBase.mockResolvedValue(missing);
+    calculatePrice.mockResolvedValue(missing);
     await expect(service.find(query)).resolves.toMatchObject([{ additionalReservations: 1, price: missing }]);
   });
 

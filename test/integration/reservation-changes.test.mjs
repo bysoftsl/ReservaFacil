@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hash } from 'bcrypt';
 import { ReservationChangeRequest } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-change-request.entity.js';
+import { ReservationPriceLine } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price-line.entity.js';
+import { ReservationPrice } from '../../dist/infrastructure/persistence/typeorm/entities/reservation-price.entity.js';
 import { Reservation } from '../../dist/infrastructure/persistence/typeorm/entities/reservation.entity.js';
 import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
 import { WaitlistRequest } from '../../dist/infrastructure/persistence/typeorm/entities/waitlist-request.entity.js';
@@ -54,7 +56,12 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
   const modify = (id, body, token = reception) => request('PATCH', `/reservas/${id}`, token, body);
   const read = async (id) => (await request('GET', `/reservas/${id}`, reception)).body;
   const clean = async () => {
-    for (const repository of [changes, waitlist, reservations]) {
+    for (const repository of [
+      changes,
+      waitlist,
+      ...[ReservationPriceLine, ReservationPrice].map((entity) => source.getRepository(entity)),
+      reservations,
+    ]) {
       await repository.createQueryBuilder().delete().execute();
     }
   };
@@ -113,7 +120,7 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
     assert.equal(longer.status, 200);
     assert.deepEqual(longer.body, {
       resultado: 'reserva_actualizada',
-      reserva: { ...reservation, departure: '2090-05-13', baseAmountUsd: '300.00' },
+      reserva: { ...reservation, departure: '2090-05-13', baseAmountUsd: '300.00', totalUsd: '300.00' },
     });
     const moved = await modify(reservation.id, { roomTypeId: suite.type.id });
     assert.equal(moved.body.reserva.baseAmountUsd, '750.00');
@@ -176,7 +183,7 @@ test('assigning, modifying and cancelling reservations (task 10)', { timeout: 60
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, {
       resultado: 'reserva_actualizada',
-      reserva: { ...reservation, departure: '2090-05-13', baseAmountUsd: '300.00' },
+      reserva: { ...reservation, departure: '2090-05-13', baseAmountUsd: '300.00', totalUsd: '300.00' },
     });
     const resolved = (await request('GET', `/solicitudes-de-cambio/${change.id}`, admin)).body;
     assert.equal(resolved.status, 'aprobada');
