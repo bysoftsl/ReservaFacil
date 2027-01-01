@@ -5,6 +5,7 @@ import { AvailabilityService } from '../../../application/use-cases/availability
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
 import { IsCalendarDate } from '../calendar-date.dto';
 import { IsResourceId } from '../id.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 export class AvailabilityQueryDto {
   @IsCalendarDate()
@@ -30,6 +31,7 @@ export class AvailabilityController {
   constructor(private readonly availability: AvailabilityService) {}
 
   @Get()
+  @Contract('Consulta la disponibilidad y su importe', { 200: 'Disponibilidad' }, { errors: [404, 422] })
   async find(@Query() query: AvailabilityQueryDto) {
     const { arrival, departure, guests } = query;
     const types = await this.availability.find(query);

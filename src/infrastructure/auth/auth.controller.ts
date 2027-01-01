@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Header, HttpCode, HttpStatus, Po
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import type { LoginCommand } from '../../application/use-cases/login.use-case';
 import { Public } from './auth.decorators';
+import { Contract } from '../../interfaces/http/openapi/contract.decorator';
 
 export interface LoginResponse {
   readonly accessToken: string;
@@ -14,6 +15,14 @@ export class AuthController {
   constructor(private readonly loginUseCase: LoginUseCase) {}
 
   @Post('login')
+  @Contract(
+    'Inicia sesión',
+    { 200: 'Token' },
+    {
+      body: 'Credenciales',
+      description: 'Un `400` no distingue entre cuenta inexistente, inactiva o contraseña incorrecta.',
+    },
+  )
   @Public()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')

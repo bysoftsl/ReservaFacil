@@ -9,6 +9,7 @@ import { IdParamsDto } from '../id.dto';
 import { InventoryPageDto, readPage, toPage } from './inventory-page.dto';
 import { CreateRoomBlockDto } from './room-block.dto';
 import { CreateRoomDto, UpdateRoomDto, UpdateRoomStateDto } from './room.dto';
+import { Contract } from '../openapi/contract.decorator';
 
 @Controller('habitaciones')
 @Roles('administrador')
@@ -16,6 +17,7 @@ export class RoomsController {
   constructor(private readonly inventory: InventoryService) {}
 
   @Get()
+  @Contract('Lista las habitaciones', { 200: 'PaginaHabitaciones' })
   @Roles('administrador', 'recepcionista')
   async list(@Query() query: InventoryPageDto) {
     const rows = await this.inventory.listRooms(readPage(query, 'rooms'));
@@ -23,12 +25,14 @@ export class RoomsController {
   }
 
   @Get(':id')
+  @Contract('Consulta una habitación', { 200: 'Habitacion' })
   @Roles('administrador', 'recepcionista')
   get(@Param() { id }: IdParamsDto) {
     return this.inventory.getRoom(id);
   }
 
   @Post()
+  @Contract('Crea una habitación', { 201: 'Habitacion' }, { errors: [404, 409, 422] })
   @Audited({ action: 'crear_habitacion', resource: 'habitacion' })
   async create(
     @CurrentStaff() staff: AuthenticatedStaff,
@@ -41,12 +45,14 @@ export class RoomsController {
   }
 
   @Patch(':id')
+  @Contract('Modifica una habitación', { 200: 'Habitacion' }, { errors: [409, 422] })
   @Audited({ action: 'modificar_habitacion', resource: 'habitacion', fields: true })
   update(@Param() { id }: IdParamsDto, @Body() body: UpdateRoomDto) {
     return this.inventory.updateRoom(id, body);
   }
 
   @Post(':id/desactivar')
+  @Contract('Desactiva una habitación', { 200: 'Habitacion' }, { errors: [409] })
   @Audited({ action: 'desactivar_habitacion', resource: 'habitacion' })
   @HttpCode(200)
   deactivate(@Param() { id }: IdParamsDto) {
@@ -54,6 +60,7 @@ export class RoomsController {
   }
 
   @Patch(':id/estado-operativo')
+  @Contract('Cambia el estado operativo de una habitación', { 200: 'Habitacion' }, { errors: [409] })
   @Audited({ action: 'cambiar_estado_habitacion', resource: 'habitacion' })
   @Roles('administrador', 'recepcionista')
   changeState(
@@ -65,6 +72,11 @@ export class RoomsController {
   }
 
   @Post(':id/bloqueos')
+  @Contract(
+    'Bloquea una habitación',
+    { 201: 'Bloqueo' },
+    { errors: [409, 422], description: 'Sin `endsOn`, el bloqueo no tiene fecha de fin.' },
+  )
   @Audited<RoomBlockData>({
     action: 'crear_bloqueo',
     resource: 'habitacion',

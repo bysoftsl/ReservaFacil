@@ -1192,7 +1192,7 @@ conservarse conforme a la política de retención que se defina.
 - **PA-010.** ¿Cuáles serán la duración y revocación de JWT y el procedimiento de recuperación de cuentas?
 - **PA-011.** ¿Cuáles son los plazos de conservación y eliminación y los procedimientos para ejercer derechos, por tipo de dato y obligación legal?
 - **PA-012.** ¿Qué proveedor, presupuesto, objetivo de disponibilidad, configuración de respaldos, umbrales y canales de alerta se utilizarán en producción?
-- **PA-013.** Quedan pendientes las validaciones y esquemas detallados por operación y los procedimientos y entornos para probar rendimiento y recuperación.
+- **PA-013.** Las validaciones y esquemas por operación están en [openapi.json](./openapi.json). Quedan pendientes los procedimientos y entornos para probar rendimiento y recuperación.
 
 ### Decisiones resueltas
 

@@ -14,6 +14,7 @@ import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/roo
 import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
 import ormconfig from '../../dist/infrastructure/persistence/typeorm/ormconfig.js';
 import { configureHttpApp } from '../../dist/interfaces/http/configure-http-app.js';
+import { assertContract } from './support/contract.mjs';
 
 // Uses the .env connection, but creates and drops only its own uniquely named database.
 test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 60000 }, async (t) => {
@@ -71,8 +72,8 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
     users.create({ username: 'inventory-reception', passwordHash, role: 'recepcionista' }),
   );
 
-  const request = (method, path, token, body) =>
-    fetch(`${baseUrl}${path}`, {
+  const request = async (method, path, token, body) => {
+    const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -80,6 +81,11 @@ test('inventory API with real transactions, JWT and MySQL/MariaDB', { timeout: 6
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    const { status, headers } = response;
+    const text = await response.clone().text();
+    assertContract({ method, path: `/api/v1${path}`, requestBody: body, status, headers, text });
+    return response;
+  };
   const login = async (username) => {
     const response = await request('POST', '/auth/login', undefined, { username, password: 'inventory-test-password' });
     assert.equal(response.status, 200);

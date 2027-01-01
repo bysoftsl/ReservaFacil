@@ -1,0 +1,6546 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "App.health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Comprueba que el servicio responde",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Comprueba que el servicio responde",
+        "description": "Público.",
+        "security": []
+      }
+    },
+    "/api/v1/auditoria/eventos": {
+      "get": {
+        "operationId": "Audit.list",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "iniciar_sesion",
+                "crear_usuario",
+                "modificar_usuario",
+                "desactivar_usuario",
+                "crear_tipo_habitacion",
+                "modificar_tipo_habitacion",
+                "desactivar_tipo_habitacion",
+                "crear_habitacion",
+                "modificar_habitacion",
+                "desactivar_habitacion",
+                "cambiar_estado_habitacion",
+                "crear_bloqueo",
+                "modificar_bloqueo",
+                "liberar_bloqueo",
+                "crear_tarifa",
+                "modificar_tarifa",
+                "crear_impuesto_o_cargo",
+                "modificar_impuesto_o_cargo",
+                "crear_reserva",
+                "modificar_reserva",
+                "asignar_habitacion",
+                "cancelar_reserva",
+                "solicitar_cambio",
+                "aprobar_cambio",
+                "rechazar_cambio",
+                "crear_solicitud_en_espera",
+                "confirmar_solicitud_en_espera",
+                "retirar_solicitud_en_espera",
+                "registrar_check_in",
+                "registrar_check_out",
+                "confirmar_ausencia",
+                "corregir_huesped",
+                "registrar_pago",
+                "registrar_reembolso",
+                "consultar_huesped",
+                "listar_huespedes"
+              ]
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "exitoso",
+                "rechazado",
+                "fallido"
+              ]
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "resourceType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "usuario",
+                "tipo_habitacion",
+                "habitacion",
+                "bloqueo",
+                "tarifa",
+                "impuesto_o_cargo",
+                "reserva",
+                "solicitud_de_cambio",
+                "solicitud_en_espera"
+              ]
+            }
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los eventos de auditoría, primero los más recientes",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaEventosAuditoria"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los eventos de auditoría, primero los más recientes",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "Auth.login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Inicia sesión",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Inicia sesión",
+        "description": "Público. Un `400` no distingue entre cuenta inexistente, inactiva o contraseña incorrecta.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credenciales"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuarios/{id}": {
+      "get": {
+        "operationId": "StaffAccounts.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una cuenta",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una cuenta",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "StaffAccounts.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "username": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "password": {
+                    "maxLength": 72,
+                    "description": "Máximo 72 bytes en UTF-8.",
+                    "minLength": 12,
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "administrador",
+                      "recepcionista"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica una cuenta",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica una cuenta",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/usuarios": {
+      "post": {
+        "operationId": "StaffAccounts.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "username": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "password": {
+                    "maxLength": 72,
+                    "description": "Máximo 72 bytes en UTF-8.",
+                    "minLength": 12,
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "administrador",
+                      "recepcionista"
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "password",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea una cuenta",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea una cuenta",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/usuarios/{id}/desactivar": {
+      "post": {
+        "operationId": "StaffAccounts.deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Desactiva una cuenta",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Desactiva una cuenta",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tipos-habitacion": {
+      "get": {
+        "operationId": "RoomTypes.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los tipos de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaTiposHabitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los tipos de habitación",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "RoomTypes.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "maxCapacity": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "maxCapacity"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea un tipo de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipoHabitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea un tipo de habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tipos-habitacion/{id}": {
+      "get": {
+        "operationId": "RoomTypes.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta un tipo de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipoHabitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta un tipo de habitación",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "RoomTypes.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "maxCapacity": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica un tipo de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipoHabitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica un tipo de habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tipos-habitacion/{id}/desactivar": {
+      "post": {
+        "operationId": "RoomTypes.deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Desactiva un tipo de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipoHabitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Desactiva un tipo de habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/habitaciones": {
+      "get": {
+        "operationId": "Rooms.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las habitaciones",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaHabitaciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las habitaciones",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "Rooms.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "number": {
+                    "maxLength": 32,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "capacity": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "location": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "operationalState": {
+                    "type": "string",
+                    "enum": [
+                      "lista_para_ocupar",
+                      "ocupada",
+                      "pendiente_de_limpieza",
+                      "en_limpieza",
+                      "fuera_de_servicio_o_mantenimiento"
+                    ]
+                  }
+                },
+                "required": [
+                  "number",
+                  "roomTypeId",
+                  "capacity",
+                  "location",
+                  "operationalState"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Habitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea una habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/habitaciones/{id}": {
+      "get": {
+        "operationId": "Rooms.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Habitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una habitación",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "Rooms.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "number": {
+                    "maxLength": 32,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "capacity": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "location": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Habitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica una habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/habitaciones/{id}/desactivar": {
+      "post": {
+        "operationId": "Rooms.deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Desactiva una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Habitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Desactiva una habitación",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/habitaciones/{id}/estado-operativo": {
+      "patch": {
+        "operationId": "Rooms.changeState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "operationalState": {
+                    "type": "string",
+                    "enum": [
+                      "lista_para_ocupar",
+                      "ocupada",
+                      "pendiente_de_limpieza",
+                      "en_limpieza",
+                      "fuera_de_servicio_o_mantenimiento"
+                    ]
+                  }
+                },
+                "required": [
+                  "operationalState"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cambia el estado operativo de una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Habitacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Cambia el estado operativo de una habitación",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/habitaciones/{id}/bloqueos": {
+      "post": {
+        "operationId": "Rooms.createBlock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "startsOn": {
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$",
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endsOn": {
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "startsOn"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bloquea una habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bloqueo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Bloquea una habitación",
+        "description": "Roles: administrador. Sin `endsOn`, el bloqueo no tiene fecha de fin.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bloqueos/{id}": {
+      "get": {
+        "operationId": "RoomBlocks.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta un bloqueo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bloqueo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta un bloqueo",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "RoomBlocks.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "startsOn": {
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$",
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endsOn": {
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica un bloqueo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bloqueo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica un bloqueo",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "RoomBlocks.release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Libera un bloqueo y conserva su historial",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Libera un bloqueo y conserva su historial",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tarifas": {
+      "get": {
+        "operationId": "RoomRates.list",
+        "parameters": [
+          {
+            "name": "roomTypeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las tarifas de un tipo de habitación",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaTarifas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las tarifas de un tipo de habitación",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "RoomRates.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "night": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "amountUsd": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,2})?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "roomTypeId",
+                  "night",
+                  "amountUsd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea la tarifa de una noche",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tarifa"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea la tarifa de una noche",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tarifas/{id}": {
+      "get": {
+        "operationId": "RoomRates.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una tarifa",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tarifa"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una tarifa",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "RoomRates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "amountUsd": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,2})?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "amountUsd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica el importe de una tarifa",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tarifa"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica el importe de una tarifa",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tarifas/rango": {
+      "post": {
+        "operationId": "RoomRates.createRange",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "startsOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "amountUsd": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,2})?$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "roomTypeId",
+                  "startsOn",
+                  "endsOn",
+                  "amountUsd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea la tarifa de cada noche de un rango",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasCreadas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea la tarifa de cada noche de un rango",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/impuestos-y-cargos": {
+      "get": {
+        "operationId": "PricingRules.list",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los impuestos y cargos",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaImpuestosYCargos"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los impuestos y cargos",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "PricingRules.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "impuesto",
+                      "cargo"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "porcentaje",
+                      "fijo_por_estancia",
+                      "fijo_por_noche"
+                    ]
+                  },
+                  "value": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,6})?$",
+                    "type": "string"
+                  },
+                  "appliesToCharges": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "mode",
+                  "value"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea un impuesto o cargo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpuestoOCargo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea un impuesto o cargo",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/impuestos-y-cargos/{id}": {
+      "get": {
+        "operationId": "PricingRules.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta un impuesto o cargo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpuestoOCargo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta un impuesto o cargo",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "PricingRules.update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "porcentaje",
+                      "fijo_por_estancia",
+                      "fijo_por_noche"
+                    ]
+                  },
+                  "value": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,6})?$",
+                    "type": "string"
+                  },
+                  "appliesToCharges": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica un impuesto o cargo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpuestoOCargo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica un impuesto o cargo",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/disponibilidad": {
+      "get": {
+        "operationId": "Availability.find",
+        "parameters": [
+          {
+            "name": "arrival",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "departure",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "guests",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "roomTypeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta la disponibilidad y su importe",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disponibilidad"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta la disponibilidad y su importe",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas": {
+      "post": {
+        "operationId": "Reservations.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "arrival": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "departure": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "guests": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "roomId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "guest": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "fullName": {
+                        "maxLength": 200,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "identityDocument": {
+                        "maxLength": 50,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "phone": {
+                        "maxLength": 32,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "maxLength": 254,
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "email"
+                      },
+                      "notes": {
+                        "maxLength": 2000,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fullName",
+                      "identityDocument"
+                    ]
+                  }
+                },
+                "required": [
+                  "arrival",
+                  "departure",
+                  "guests",
+                  "guest"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Crea una reserva o, si no hay habitación, una solicitud en espera",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservaCreada"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Crea una reserva o, si no hay habitación, una solicitud en espera",
+        "description": "Roles: administrador y recepcionista. Requiere `roomId` o `roomTypeId`, pero no ambos.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "Reservations.list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "confirmada",
+                "en_estancia",
+                "finalizada",
+                "no_se_presento",
+                "cancelada"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las reservas",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaReservas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las reservas",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}": {
+      "get": {
+        "operationId": "Reservations.getReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una reserva",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una reserva",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "ReservationChanges.modify",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "arrival": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "departure": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                  },
+                  "guests": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "roomTypeId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  },
+                  "roomId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifica una reserva o, si no hay disponibilidad, propone el cambio",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoCambio"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Modifica una reserva o, si no hay disponibilidad, propone el cambio",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioPendiente"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Modifica una reserva o, si no hay disponibilidad, propone el cambio",
+        "description": "Roles: administrador y recepcionista. Sin disponibilidad, la petición de un recepcionista queda pendiente de aprobación (`201`), y la de un administrador cancela la reserva y crea una solicitud en espera.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/importes": {
+      "get": {
+        "operationId": "Reservations.listPrices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los cálculos de importe de una reserva; el último es el vigente",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaImportes"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los cálculos de importe de una reserva; el último es el vigente",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/habitacion": {
+      "put": {
+        "operationId": "ReservationChanges.assignRoom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "roomId": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,19}$"
+                  }
+                },
+                "required": [
+                  "roomId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Asigna una habitación a una reserva por tipo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Asigna una habitación a una reserva por tipo",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/cancelar": {
+      "post": {
+        "operationId": "ReservationChanges.cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "maxLength": 500,
+                    "pattern": "\\S",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancela una reserva confirmada",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Cancela una reserva confirmada",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-de-cambio": {
+      "get": {
+        "operationId": "ReservationChanges.list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pendiente",
+                "aprobada",
+                "rechazada",
+                "anulada"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las solicitudes de cambio",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaSolicitudesDeCambio"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las solicitudes de cambio",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-de-cambio/{id}": {
+      "get": {
+        "operationId": "ReservationChanges.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una solicitud de cambio",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDeCambio"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una solicitud de cambio",
+        "description": "Roles: administrador y recepcionista. Un recepcionista solo puede ver las que ha creado.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-de-cambio/{id}/aprobar": {
+      "post": {
+        "operationId": "ReservationChanges.approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aprueba un cambio pendiente",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoCambio"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Aprueba un cambio pendiente",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-de-cambio/{id}/rechazar": {
+      "post": {
+        "operationId": "ReservationChanges.reject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rechaza un cambio pendiente",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDeCambio"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Rechaza un cambio pendiente",
+        "description": "Roles: administrador.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/check-in": {
+      "post": {
+        "operationId": "Stays.checkIn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "anticipado": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registra la entrada",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entrada"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Registra la entrada",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/check-out": {
+      "post": {
+        "operationId": "Stays.checkOut",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "operationalState": {
+                    "type": "string",
+                    "enum": [
+                      "lista_para_ocupar",
+                      "ocupada",
+                      "pendiente_de_limpieza",
+                      "en_limpieza",
+                      "fuera_de_servicio_o_mantenimiento"
+                    ]
+                  }
+                },
+                "required": [
+                  "operationalState"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registra la salida",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salida"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Registra la salida",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/confirmar-ausencia": {
+      "post": {
+        "operationId": "Stays.confirmNoShow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirma que el huésped no se presentó",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Confirma que el huésped no se presentó",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/huesped": {
+      "patch": {
+        "operationId": "Stays.updateGuest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fullName": {
+                    "maxLength": 200,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "identityDocument": {
+                    "maxLength": 50,
+                    "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "phone": {
+                    "maxLength": 32,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "maxLength": 254,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "email"
+                  },
+                  "notes": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Corrige los datos del huésped",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Corrige los datos del huésped",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/movimientos": {
+      "post": {
+        "operationId": "Movements.create",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "anticipo",
+                      "pago_parcial",
+                      "pago_completo",
+                      "reembolso"
+                    ]
+                  },
+                  "amountUsd": {
+                    "pattern": "^\\d{1,11}(\\.\\d{1,2})?$",
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "efectivo",
+                      "tarjeta",
+                      "transferencia",
+                      "otro"
+                    ]
+                  },
+                  "reference": {
+                    "maxLength": 100,
+                    "pattern": "\\S",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "pattern": "\\S",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "amountUsd",
+                  "method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registra un pago o un reembolso ya realizado",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovimientoCreado"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Registra un pago o un reembolso ya realizado",
+        "description": "Roles: administrador y recepcionista. Solo un administrador puede registrar reembolsos.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "Movements.list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los movimientos de una reserva y su saldo",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaMovimientos"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los movimientos de una reserva y su saldo",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/reservas/{id}/movimientos/{movementId}": {
+      "get": {
+        "operationId": "Movements.get",
+        "parameters": [
+          {
+            "name": "movementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta un movimiento",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movimiento"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta un movimiento",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-en-espera": {
+      "get": {
+        "operationId": "Waitlist.list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en_espera",
+                "confirmada",
+                "vencida",
+                "retirada"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista las solicitudes en espera",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaSolicitudesEnEspera"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista las solicitudes en espera",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-en-espera/{id}": {
+      "get": {
+        "operationId": "Waitlist.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consulta una solicitud en espera",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudEnEspera"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Consulta una solicitud en espera",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-en-espera/{id}/confirmar": {
+      "post": {
+        "operationId": "Waitlist.confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Convierte una solicitud en espera en una reserva",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "description": "Recurso creado.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reserva"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Convierte una solicitud en espera en una reserva",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-en-espera/{id}/retirar": {
+      "post": {
+        "operationId": "Waitlist.withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retira una solicitud en espera",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudEnEspera"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Retira una solicitud en espera",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/avisos": {
+      "get": {
+        "operationId": "Notices.list",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "disponibilidad",
+                "salida_tardia",
+                "posible_ausencia"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vigente",
+                "cerrado"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista los avisos",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identificador de la solicitud, generado por la API.",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaAvisos"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "summary": "Lista los avisos",
+        "description": "Roles: administrador y recepcionista.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "ReservaFácil",
+    "description": "API de reservas para el personal de un hotel boutique.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ProblemDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "Categoría estable del error."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "pattern": "^urn:uuid:[0-9a-f-]{36}$",
+            "description": "`urn:uuid:` y el `X-Request-Id`."
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "rateProblems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "night": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Fecha del hotel (America/Guayaquil)."
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tarifa_ausente",
+                    "tarifas_solapadas"
+                  ]
+                }
+              },
+              "required": [
+                "night",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ],
+        "description": "RFC 9457. `roomTypeId` y `rateProblems` solo aparecen cuando faltan tarifas o se solapan."
+      },
+      "Salud": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "Credenciales": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ]
+      },
+      "Token": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "const": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Segundos."
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ]
+      },
+      "Usuario": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "administrador",
+              "recepcionista"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "role",
+          "active"
+        ]
+      },
+      "TipoHabitacion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxCapacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "maxCapacity",
+          "active"
+        ]
+      },
+      "PaginaTiposHabitacion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TipoHabitacion"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "Habitacion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "number": {
+            "type": "string"
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "location": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "operationalState": {
+            "type": "string",
+            "enum": [
+              "lista_para_ocupar",
+              "ocupada",
+              "pendiente_de_limpieza",
+              "en_limpieza",
+              "fuera_de_servicio_o_mantenimiento"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "roomTypeId",
+          "capacity",
+          "location",
+          "description",
+          "active",
+          "operationalState"
+        ]
+      },
+      "PaginaHabitaciones": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Habitacion"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "Bloqueo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "endsOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "releasedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          }
+        },
+        "required": [
+          "id",
+          "roomId",
+          "startsOn",
+          "endsOn",
+          "releasedAt"
+        ]
+      },
+      "Disponibilidad": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arrival": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "departure": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "roomTypeId": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,19}$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "additionalReservations": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[1-9]\\d{0,19}$"
+                      },
+                      "number": {
+                        "type": "string"
+                      },
+                      "capacity": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "capacity",
+                      "location",
+                      "description"
+                    ]
+                  }
+                },
+                "baseAmountUsd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d+\\.\\d{2}$",
+                  "description": "Importe decimal en texto."
+                },
+                "concepts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConceptoAplicado"
+                  }
+                },
+                "totalUsd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d+\\.\\d{2}$",
+                  "description": "Importe decimal en texto."
+                },
+                "currency": {
+                  "type": "string",
+                  "const": "USD"
+                },
+                "rateProblems": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "night": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Fecha del hotel (America/Guayaquil)."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "tarifa_ausente",
+                          "tarifas_solapadas"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "night",
+                      "reason"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "roomTypeId",
+                "name",
+                "additionalReservations",
+                "rooms",
+                "baseAmountUsd",
+                "concepts",
+                "totalUsd",
+                "currency",
+                "rateProblems"
+              ]
+            }
+          }
+        },
+        "required": [
+          "arrival",
+          "departure",
+          "guests",
+          "items"
+        ]
+      },
+      "Tarifa": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "night": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "amountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          }
+        },
+        "required": [
+          "id",
+          "roomTypeId",
+          "night",
+          "amountUsd",
+          "currency"
+        ]
+      },
+      "PaginaTarifas": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tarifa"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "TarifasCreadas": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tarifa"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ImpuestoOCargo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "impuesto",
+              "cargo"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "porcentaje",
+              "fijo_por_estancia",
+              "fijo_por_noche"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d{1,6})?$",
+            "description": "Porcentaje o importe, según `mode`."
+          },
+          "appliesToCharges": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "mode",
+          "value",
+          "appliesToCharges",
+          "active"
+        ]
+      },
+      "PaginaImpuestosYCargos": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpuestoOCargo"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ConceptoAplicado": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "impuesto",
+              "cargo"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "porcentaje",
+              "fijo_por_estancia",
+              "fijo_por_noche"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d{1,6})?$",
+            "description": "Porcentaje o importe, según `mode`."
+          },
+          "appliesToCharges": {
+            "type": "boolean"
+          },
+          "amountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          }
+        },
+        "required": [
+          "ruleId",
+          "kind",
+          "name",
+          "mode",
+          "value",
+          "appliesToCharges",
+          "amountUsd"
+        ]
+      },
+      "Huesped": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "identityDocument": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fullName",
+          "identityDocument",
+          "phone",
+          "email",
+          "notes"
+        ]
+      },
+      "Reserva": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "departure": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "guest": {
+            "$ref": "#/components/schemas/Huesped"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmada",
+              "en_estancia",
+              "finalizada",
+              "no_se_presento",
+              "cancelada"
+            ]
+          },
+          "baseAmountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "totalUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "cancellationReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkedInAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "checkedOutAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          }
+        },
+        "required": [
+          "id",
+          "roomTypeId",
+          "roomId",
+          "arrival",
+          "departure",
+          "guests",
+          "guest",
+          "status",
+          "baseAmountUsd",
+          "totalUsd",
+          "cancellationReason",
+          "checkedInAt",
+          "checkedOutAt",
+          "currency"
+        ]
+      },
+      "PaginaReservas": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reserva"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ReservaCreada": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resultado": {
+                "type": "string",
+                "const": "reserva_confirmada"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "roomTypeId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "roomId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "arrival": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil)."
+              },
+              "departure": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "guest": {
+                "$ref": "#/components/schemas/Huesped"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "confirmada",
+                  "en_estancia",
+                  "finalizada",
+                  "no_se_presento",
+                  "cancelada"
+                ]
+              },
+              "baseAmountUsd": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "Importe decimal en texto."
+              },
+              "totalUsd": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "Importe decimal en texto."
+              },
+              "cancellationReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "checkedInAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "pattern": "Z$",
+                "description": "Instante en UTC."
+              },
+              "checkedOutAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "pattern": "Z$",
+                "description": "Instante en UTC."
+              },
+              "currency": {
+                "type": "string",
+                "const": "USD"
+              }
+            },
+            "required": [
+              "resultado",
+              "id",
+              "roomTypeId",
+              "roomId",
+              "arrival",
+              "departure",
+              "guests",
+              "guest",
+              "status",
+              "baseAmountUsd",
+              "totalUsd",
+              "cancellationReason",
+              "checkedInAt",
+              "checkedOutAt",
+              "currency"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resultado": {
+                "type": "string",
+                "const": "solicitud_en_espera"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "roomTypeId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "roomId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "arrival": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil)."
+              },
+              "departure": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "guest": {
+                "$ref": "#/components/schemas/Huesped"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "en_espera",
+                  "confirmada",
+                  "vencida",
+                  "retirada"
+                ]
+              },
+              "requestedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$",
+                "description": "Instante en UTC."
+              },
+              "originalReservationId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "confirmedReservationId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[1-9]\\d{0,19}$"
+              }
+            },
+            "required": [
+              "resultado",
+              "id",
+              "roomTypeId",
+              "roomId",
+              "arrival",
+              "departure",
+              "guests",
+              "guest",
+              "status",
+              "requestedAt",
+              "originalReservationId",
+              "confirmedReservationId"
+            ]
+          }
+        ]
+      },
+      "ResultadoCambio": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resultado": {
+                "type": "string",
+                "const": "reserva_actualizada"
+              },
+              "reserva": {
+                "$ref": "#/components/schemas/Reserva"
+              }
+            },
+            "required": [
+              "resultado",
+              "reserva"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "resultado": {
+                "type": "string",
+                "const": "reserva_cancelada_y_en_espera"
+              },
+              "reserva": {
+                "$ref": "#/components/schemas/Reserva"
+              },
+              "solicitudEnEspera": {
+                "$ref": "#/components/schemas/SolicitudEnEspera"
+              }
+            },
+            "required": [
+              "resultado",
+              "reserva",
+              "solicitudEnEspera"
+            ]
+          }
+        ]
+      },
+      "CambioPendiente": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resultado": {
+            "type": "string",
+            "const": "cambio_pendiente"
+          },
+          "solicitudDeCambio": {
+            "$ref": "#/components/schemas/SolicitudDeCambio"
+          }
+        },
+        "required": [
+          "resultado",
+          "solicitudDeCambio"
+        ]
+      },
+      "SolicitudDeCambio": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "reservationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "departure": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "aprobada",
+              "rechazada",
+              "anulada"
+            ]
+          },
+          "requestedBy": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "resolvedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "roomTypeId",
+          "roomId",
+          "arrival",
+          "departure",
+          "guests",
+          "status",
+          "requestedBy",
+          "requestedAt",
+          "resolvedBy",
+          "resolvedAt"
+        ]
+      },
+      "PaginaSolicitudesDeCambio": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolicitudDeCambio"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "SolicitudEnEspera": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomTypeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "roomId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil)."
+          },
+          "departure": {
+            "type": "string",
+            "format": "date",
+            "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+          },
+          "guests": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "guest": {
+            "$ref": "#/components/schemas/Huesped"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "en_espera",
+              "confirmada",
+              "vencida",
+              "retirada"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "originalReservationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "confirmedReservationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          }
+        },
+        "required": [
+          "id",
+          "roomTypeId",
+          "roomId",
+          "arrival",
+          "departure",
+          "guests",
+          "guest",
+          "status",
+          "requestedAt",
+          "originalReservationId",
+          "confirmedReservationId"
+        ]
+      },
+      "PaginaSolicitudesEnEspera": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolicitudEnEspera"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "Entrada": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reserva": {
+            "$ref": "#/components/schemas/Reserva"
+          },
+          "habitacion": {
+            "$ref": "#/components/schemas/Habitacion"
+          }
+        },
+        "required": [
+          "reserva",
+          "habitacion"
+        ]
+      },
+      "Salida": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reserva": {
+            "$ref": "#/components/schemas/Reserva"
+          },
+          "habitacion": {
+            "$ref": "#/components/schemas/Habitacion"
+          },
+          "saldo": {
+            "$ref": "#/components/schemas/Saldo"
+          }
+        },
+        "required": [
+          "reserva",
+          "habitacion",
+          "saldo"
+        ]
+      },
+      "Importe": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "nights": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "night": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Fecha del hotel (America/Guayaquil)."
+                },
+                "amountUsd": {
+                  "type": "string",
+                  "pattern": "^\\d+\\.\\d{2}$",
+                  "description": "Importe decimal en texto."
+                }
+              },
+              "required": [
+                "night",
+                "amountUsd"
+              ]
+            }
+          },
+          "baseAmountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "concepts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConceptoAplicado"
+            }
+          },
+          "totalUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "nights",
+          "baseAmountUsd",
+          "concepts",
+          "totalUsd",
+          "currency"
+        ]
+      },
+      "PaginaImportes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Importe"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "Saldo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "totalUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "paidUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "refundedUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "netPaidUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "pendingUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "creditUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          }
+        },
+        "required": [
+          "totalUsd",
+          "paidUsd",
+          "refundedUsd",
+          "netPaidUsd",
+          "pendingUsd",
+          "creditUsd",
+          "currency"
+        ]
+      },
+      "Movimiento": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "reservationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "anticipo",
+              "pago_parcial",
+              "pago_completo",
+              "reembolso"
+            ]
+          },
+          "amountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "efectivo",
+              "tarjeta",
+              "transferencia",
+              "otro"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedBy": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "type",
+          "amountUsd",
+          "method",
+          "reference",
+          "reason",
+          "recordedBy",
+          "recordedAt",
+          "currency"
+        ]
+      },
+      "MovimientoCreado": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "reservationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "anticipo",
+              "pago_parcial",
+              "pago_completo",
+              "reembolso"
+            ]
+          },
+          "amountUsd": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Importe decimal en texto."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "efectivo",
+              "tarjeta",
+              "transferencia",
+              "otro"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedBy": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "saldo": {
+            "$ref": "#/components/schemas/Saldo"
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "type",
+          "amountUsd",
+          "method",
+          "reference",
+          "reason",
+          "recordedBy",
+          "recordedAt",
+          "currency",
+          "saldo"
+        ]
+      },
+      "PaginaMovimientos": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Movimiento"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          },
+          "saldo": {
+            "$ref": "#/components/schemas/Saldo"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "saldo"
+        ]
+      },
+      "Aviso": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "disponibilidad",
+              "salida_tardia",
+              "posible_ausencia"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "vigente",
+              "cerrado"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "waitlistRequestId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "reservationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "stay": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "roomTypeId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "roomId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[1-9]\\d{0,19}$"
+              },
+              "arrival": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil)."
+              },
+              "departure": {
+                "type": "string",
+                "format": "date",
+                "description": "Fecha del hotel (America/Guayaquil), excluida de la estancia."
+              },
+              "guests": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "roomTypeId",
+              "roomId",
+              "arrival",
+              "departure",
+              "guests"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "createdAt",
+          "closedAt",
+          "waitlistRequestId",
+          "reservationId",
+          "stay"
+        ]
+      },
+      "PaginaAvisos": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Aviso"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "EventoAuditoria": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Instante en UTC."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "iniciar_sesion",
+              "crear_usuario",
+              "modificar_usuario",
+              "desactivar_usuario",
+              "crear_tipo_habitacion",
+              "modificar_tipo_habitacion",
+              "desactivar_tipo_habitacion",
+              "crear_habitacion",
+              "modificar_habitacion",
+              "desactivar_habitacion",
+              "cambiar_estado_habitacion",
+              "crear_bloqueo",
+              "modificar_bloqueo",
+              "liberar_bloqueo",
+              "crear_tarifa",
+              "modificar_tarifa",
+              "crear_impuesto_o_cargo",
+              "modificar_impuesto_o_cargo",
+              "crear_reserva",
+              "modificar_reserva",
+              "asignar_habitacion",
+              "cancelar_reserva",
+              "solicitar_cambio",
+              "aprobar_cambio",
+              "rechazar_cambio",
+              "crear_solicitud_en_espera",
+              "confirmar_solicitud_en_espera",
+              "retirar_solicitud_en_espera",
+              "registrar_check_in",
+              "registrar_check_out",
+              "confirmar_ausencia",
+              "corregir_huesped",
+              "registrar_pago",
+              "registrar_reembolso",
+              "consultar_huesped",
+              "listar_huespedes"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "exitoso",
+              "rechazado",
+              "fallido"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "resourceType": {
+            "type": "string",
+            "enum": [
+              "usuario",
+              "tipo_habitacion",
+              "habitacion",
+              "bloqueo",
+              "tarifa",
+              "impuesto_o_cargo",
+              "reserva",
+              "solicitud_de_cambio",
+              "solicitud_en_espera"
+            ]
+          },
+          "resourceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9]\\d{0,19}$"
+          },
+          "recordCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "action",
+          "outcome",
+          "accountId",
+          "resourceType",
+          "resourceId",
+          "recordCount",
+          "fields",
+          "requestId"
+        ]
+      },
+      "PaginaEventosAuditoria": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventoAuditoria"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cursor de la página siguiente; `null` en la última."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Solicitud mal formada o con datos inválidos.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Falta un token válido.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "WWW-Authenticate": {
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "La cuenta no tiene permiso para esta operación.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "El recurso no existe.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "El estado actual no permite la operación.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "La solicitud incumple una regla de negocio.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Error interno, sin detalles.",
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identificador de la solicitud, generado por la API.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    }
+  }
+}

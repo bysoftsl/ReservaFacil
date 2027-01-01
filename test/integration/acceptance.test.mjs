@@ -17,6 +17,7 @@ import { Room } from '../../dist/infrastructure/persistence/typeorm/entities/roo
 import { StaffUser } from '../../dist/infrastructure/persistence/typeorm/entities/staff-user.entity.js';
 import ormconfig from '../../dist/infrastructure/persistence/typeorm/ormconfig.js';
 import { configureHttpApp } from '../../dist/interfaces/http/configure-http-app.js';
+import { assertContract } from './support/contract.mjs';
 
 const PASSWORD = 'acceptance-password';
 
@@ -70,15 +71,10 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
-    const requestId = response.headers.get('x-request-id');
-    assert.ok(requestId, `${method} ${path} has no X-Request-Id`);
+    const { status, headers } = response;
+    assertContract({ method, path: `/api/v1${path}`, requestBody: body, status, headers, text });
     const json = text === '' ? undefined : JSON.parse(text);
-    if (response.status >= 400) {
-      assert.match(response.headers.get('content-type'), /^application\/problem\+json\b/);
-      assert.equal(json.status, response.status);
-      assert.equal(json.instance, `urn:uuid:${requestId}`);
-    }
-    return { status: response.status, headers: response.headers, body: json };
+    return { status, headers, body: json };
   };
 
   const users = source.getRepository(StaffUser);

@@ -195,6 +195,20 @@ Ejecuta antes `npm run migration:run`. La API solo anota dinero que ya se cobró
 
 Toda operación nueva que modifique datos debe declarar su evento con [`@Audited`](../src/infrastructure/audit/audited.decorator.ts) y escribir dentro de una transacción con [`withAudit`](../src/infrastructure/persistence/typeorm/audit-change.ts). Una prueba falla si falta la declaración.
 
+## Contrato y pruebas de extremo a extremo — Tarea 16
+
+Con la aplicación en marcha, la documentación interactiva está en `http://localhost:3000/api/docs`, y el contrato OpenAPI 3.1, en `/api/docs-json`. **Son públicos para quien alcance el servidor.** Con `NODE_ENV=production` no se publican, salvo con `API_DOCS=true`; `API_DOCS=false` los desactiva siempre.
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run openapi` | Regenera [openapi.json](./openapi.json), sin conectarse a la base |
+| `npm run test:e2e` | Arranca la API en otro proceso con una base temporal y ejecuta los recorridos de Playwright, sin navegador |
+
+- Las rutas y las entradas del contrato se obtienen del código y de sus validaciones. Las respuestas se describen en [schemas.ts](../src/interfaces/http/openapi/schemas.ts).
+- Toda operación nueva debe declarar [`@Contract`](../src/interfaces/http/openapi/contract.decorator.ts); sin él no se puede generar el contrato. Después hay que ejecutar `npm run openapi` y guardar el archivo.
+- Las pruebas de integración y de extremo a extremo comparan cada petición y cada respuesta con `openapi.json`: fallan si cambia un campo, un tipo, un estado o una cabecera sin actualizarlo.
+- Las pruebas necesitan los permisos `CREATE DATABASE` y `DROP DATABASE`.
+
 ## Stack objetivo
 
 - Node.js + NestJS
@@ -205,3 +219,4 @@ Toda operación nueva que modifique datos debe declarar su evento con [`@Audited
 
 - [Especificación](./spec.md)
 - [Plan de implementación](./plan.md)
+- [Contrato OpenAPI](./openapi.json)
