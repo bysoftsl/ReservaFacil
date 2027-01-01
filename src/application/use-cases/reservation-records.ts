@@ -1,7 +1,15 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ReservationState } from '../../domain/stay-state-machine';
 import type { StaffRole } from '../../domain/stay-state-machine';
-import type { ChangeRequestData, ReservationData, ReservationsTransaction } from '../ports/out/reservations.port';
+import type {
+  ChangeRequestData,
+  GuestData,
+  ReservationData,
+  ReservationsTransaction,
+  StayOption,
+} from '../ports/out/reservations.port';
+import { ChangeStayStateUseCase } from './change-stay-state.use-case';
+import { priceOf } from './reservation-option';
 
 export interface Staff {
   readonly id: string;
@@ -37,4 +45,27 @@ export async function annulPendingChange(
 ): Promise<void> {
   const pending = await tx.findPendingChangeRequest(reservationId);
   if (pending !== null) await resolveChange(tx, staff, pending.id, 'anulada');
+}
+
+/** Saves a confirmed reservation with the rates in force. The availability must have been checked in `tx`. */
+export async function confirmStay(
+  tx: ReservationsTransaction,
+  transitions: ChangeStayStateUseCase,
+  role: StaffRole,
+  { arrival, departure, guests, roomTypeId, roomId, guest }: StayOption & { guest: GuestData },
+): Promise<ReservationData> {
+  const stay = { arrival, departure, guests, roomTypeId, roomId, guest };
+  const baseAmountUsd = await priceOf(tx, stay);
+  const transition = transitions.execute(role, { action: 'confirm-reservation', reservation: null });
+  if (!transition.ok || transition.changes.reservation === undefined) {
+    throw new ConflictException('No se puede confirmar la reserva.');
+  }
+  return tx.createReservation({
+    ...stay,
+    status: transition.changes.reservation,
+    baseAmountUsd,
+    cancellationReason: null,
+    checkedInAt: null,
+    checkedOutAt: null,
+  });
 }

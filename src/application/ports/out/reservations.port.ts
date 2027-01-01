@@ -38,7 +38,7 @@ export interface ReservationData extends RequestedStay {
   checkedOutAt: string | null;
 }
 
-export type WaitlistState = 'en_espera' | 'confirmada';
+export type WaitlistState = 'en_espera' | 'confirmada' | 'vencida' | 'retirada';
 
 export interface WaitlistRequestData extends RequestedStay {
   id: string;
@@ -47,6 +47,8 @@ export interface WaitlistRequestData extends RequestedStay {
   requestedAt: string;
   /** Reservation cancelled to wait for this option (RF-034, RF-035). */
   originalReservationId: string | null;
+  /** Reservation created when the request was confirmed (RF-039). */
+  confirmedReservationId: string | null;
 }
 
 export type ChangeRequestState = 'pendiente' | 'aprobada' | 'rechazada' | 'anulada';
@@ -65,6 +67,10 @@ export interface ReservationQuery extends InventoryPageRequest {
   status?: ReservationState;
 }
 
+export interface WaitlistQuery extends InventoryPageRequest {
+  status?: WaitlistState;
+}
+
 export interface ChangeRequestQuery extends InventoryPageRequest {
   status?: ChangeRequestState;
 }
@@ -77,6 +83,11 @@ export interface ReservationsTransaction {
   ratesOf(roomTypeId: string, from: string, to: string): Promise<NightlyRate[]>;
   createReservation(data: Omit<ReservationData, 'id'>): Promise<ReservationData>;
   createWaitlistRequest(data: Omit<WaitlistRequestData, 'id'>): Promise<WaitlistRequestData>;
+  findWaitlistRequest(id: string): Promise<WaitlistRequestData | null>;
+  resolveWaitlistRequest(
+    id: string,
+    resolution: Pick<WaitlistRequestData, 'status' | 'confirmedReservationId'>,
+  ): Promise<WaitlistRequestData>;
   findReservation(id: string): Promise<ReservationData | null>;
   updateReservation(id: string, changes: Partial<Omit<ReservationData, 'id' | 'guest'>>): Promise<ReservationData>;
   updateGuest(reservationId: string, changes: Partial<GuestData>): Promise<ReservationData>;
@@ -92,6 +103,7 @@ export interface ReservationsTransaction {
 
 export interface ReservationsPort {
   listReservations(query: ReservationQuery): Promise<ReservationData[]>;
+  listWaitlistRequests(query: WaitlistQuery): Promise<WaitlistRequestData[]>;
   listChangeRequests(query: ChangeRequestQuery): Promise<ChangeRequestData[]>;
   findChangeRequest(id: string): Promise<ChangeRequestData | null>;
   findReservation(id: string): Promise<ReservationData | null>;

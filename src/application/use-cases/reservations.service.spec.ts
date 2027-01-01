@@ -67,6 +67,7 @@ describe('ReservationsService', () => {
         status: 'en_espera',
         requestedAt: expect.any(String),
         originalReservationId: null,
+        confirmedReservationId: null,
       },
     });
     expect(store.reservations).toHaveLength(1);
@@ -116,6 +117,5 @@ describe('ReservationsService', () => {
 
   it('answers 404 for unknown records', async () => {
     expect((await failureOf(service.getReservation('9'))).getStatus()).toBe(404);
-    expect((await failureOf(service.getWaitlistRequest('9'))).getStatus()).toBe(404);
   });
 });

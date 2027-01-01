@@ -188,6 +188,7 @@ export class ReservationChangesService {
       ...option,
       guest: reservation.guest,
       originalReservationId: reservation.id,
+      confirmedReservationId: null,
       status: 'en_espera',
       requestedAt: new Date().toISOString(),
     });

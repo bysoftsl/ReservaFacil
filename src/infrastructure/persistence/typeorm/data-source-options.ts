@@ -3,6 +3,7 @@ import type { DataSourceOptions } from 'typeorm';
 import type { DatabaseConfig } from './database-config';
 import { AvailabilityGuard } from './entities/availability-guard.entity';
 import { Guest } from './entities/guest.entity';
+import { Notice } from './entities/notice.entity';
 import { ReservationChangeRequest } from './entities/reservation-change-request.entity';
 import { Reservation } from './entities/reservation.entity';
 import { RoomBlock } from './entities/room-block.entity';
@@ -36,6 +37,7 @@ export function createDataSourceOptions(database: DatabaseConfig): DataSourceOpt
       Reservation,
       WaitlistRequest,
       ReservationChangeRequest,
+      Notice,
     ],
     // Compiled migrations next to this file; the TypeORM CLI and the application both run from dist.
     migrations: [join(__dirname, 'migrations', '*.js')],

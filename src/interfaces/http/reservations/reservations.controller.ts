@@ -39,9 +39,4 @@ export class ReservationsController {
   async getReservation(@Param() { id }: IdParamsDto) {
     return toReservationResponse(await this.reservations.getReservation(id));
   }
-
-  @Get('solicitudes-en-espera/:id')
-  getWaitlistRequest(@Param() { id }: IdParamsDto) {
-    return this.reservations.getWaitlistRequest(id);
-  }
 }
