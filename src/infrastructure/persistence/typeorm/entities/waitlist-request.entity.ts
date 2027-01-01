@@ -1,6 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import type { WaitlistState } from '../../../../application/ports/out/reservations.port';
 import { Guest } from './guest.entity';
+import { Reservation } from './reservation.entity';
 import { RoomType } from './room-type.entity';
 import { Room } from './room.entity';
 
@@ -11,6 +12,7 @@ const waitlistStates = ['en_espera', 'confirmada'] satisfies WaitlistState[];
 @Index('ix_waitlist_guest', ['guestId'])
 @Index('ix_waitlist_type', ['roomTypeId', 'status', 'requestedAt'])
 @Index('ix_waitlist_room', ['roomId'])
+@Index('ix_waitlist_original', ['originalReservationId'])
 @Check('chk_waitlist_dates', 'departure_on > arrival_on')
 @Check('chk_waitlist_guests', 'guest_count > 0')
 export class WaitlistRequest {
@@ -52,4 +54,11 @@ export class WaitlistRequest {
 
   @Column({ name: 'requested_at', type: 'datetime', precision: 3 })
   requestedAt!: Date;
+
+  @Column({ name: 'original_reservation_id', type: 'bigint', unsigned: true, nullable: true })
+  originalReservationId!: string | null;
+
+  @ManyToOne(() => Reservation, { nullable: true, ...restrict })
+  @JoinColumn({ name: 'original_reservation_id', foreignKeyConstraintName: 'fk_waitlist_original' })
+  originalReservation!: Reservation | null;
 }

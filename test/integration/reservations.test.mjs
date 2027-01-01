@@ -44,7 +44,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
   const byRoom = { roomId: room.id };
   const byType = { roomTypeId: type.id };
   const clean = async () => {
-    for (const repository of [reservations, waitlist]) await repository.clear();
+    for (const repository of [waitlist, reservations]) await repository.createQueryBuilder().delete().execute();
     await guests.createQueryBuilder().delete().execute();
   };
   const counts = async () => [await reservations.count(), await waitlist.count(), await guests.count()];
@@ -77,6 +77,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         status: 'confirmada',
         guest: { ...body.guest, phone: null, email: null, notes: null },
         baseAmountUsd: '220.00',
+        cancellationReason: null,
         currency: 'USD',
       });
       assert.equal(response.headers.get('location'), `/api/v1/reservas/${reservation.id}`);
@@ -109,6 +110,7 @@ test('reservations and waiting list (task 9)', { timeout: 60000 }, async (t) => 
         roomTypeId: type.id,
         status: 'en_espera',
         requestedAt: waiting.requestedAt,
+        originalReservationId: null,
       });
       assert.ok(Math.abs(Date.now() - Date.parse(waiting.requestedAt)) < 60000);
       assert.deepEqual((await request('GET', `/solicitudes-en-espera/${waiting.id}`, reception)).body, waiting);

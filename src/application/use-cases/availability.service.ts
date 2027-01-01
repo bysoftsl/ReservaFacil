@@ -62,10 +62,14 @@ export class AvailabilityService {
 }
 
 export function validateStayDates(arrival: string, departure: string, today: string): void {
+  validateStayLength(arrival, departure);
+  if (arrival < today) throw new UnprocessableEntityException('La fecha de entrada no puede ser pasada.');
+}
+
+export function validateStayLength(arrival: string, departure: string): void {
   if (departure <= arrival) {
     throw new UnprocessableEntityException('La fecha de salida debe ser posterior a la de entrada.');
   }
-  if (arrival < today) throw new UnprocessableEntityException('La fecha de entrada no puede ser pasada.');
   if (Date.parse(departure) - Date.parse(arrival) > MAX_STAY_NIGHTS * 86_400_000) {
     throw new UnprocessableEntityException(`La estancia no puede superar ${MAX_STAY_NIGHTS} noches.`);
   }

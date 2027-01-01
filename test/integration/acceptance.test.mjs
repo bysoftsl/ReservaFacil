@@ -562,7 +562,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     assert.deepEqual(summary(await availability('2090-08-10', '2090-08-12', onlyTriple)), [[0, []]]);
     assert.deepEqual(summary(await availability('2090-08-12', '2090-08-13', onlyTriple)), [[1, ['301']]]);
     assert.deepEqual(summary(await availability('2090-08-13', '2090-08-14', onlyTriple)), [[2, ['301', '302']]]);
-    await reservations.clear();
+    await reservations.createQueryBuilder().delete().execute();
   });
 
   await t.test('CA-015 to CA-017, CA-066, CA-067: blocks take up availability until released', async () => {
