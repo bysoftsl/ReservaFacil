@@ -5,9 +5,10 @@ import type { PricingRule, StayPriceResult } from '../../domain/pricing/stay-pri
 import { HOTEL_CALENDAR_PORT } from '../ports/out/hotel-calendar.port';
 import type { HotelCalendarPort } from '../ports/out/hotel-calendar.port';
 import { ROOM_RATES_PORT } from '../ports/out/room-rates.port';
-import type { RoomRateData, RoomRateQuery, RoomRatesPort } from '../ports/out/room-rates.port';
+import { RatesExistException } from '../rates-exist.exception';
+import type { RateChanges, RoomRateData, RoomRateQuery, RoomRatesPort } from '../ports/out/room-rates.port';
 
-type CreateRateRange = { roomTypeId: string; startsOn: string; endsOn: string; amountUsd: string };
+type RateRange = { roomTypeId: string; startsOn: string; endsOn: string; amountUsd: string };
 
 const MAX_RANGE_NIGHTS = 366;
 
@@ -30,17 +31,22 @@ export class RoomRatesService {
   }
 
   async create({ roomTypeId, night, amountUsd }: Omit<RoomRateData, 'id'>): Promise<RoomRateData> {
-    const [rate] = await this.createNights(roomTypeId, [night], amountUsd);
-    return rate;
+    const { created } = await this.setNights(roomTypeId, [night], amountUsd, false);
+    return created[0];
   }
 
-  /** Creates one rate per night of [startsOn, endsOn), or none if any night already has one. */
-  async createRange({ roomTypeId, startsOn, endsOn, amountUsd }: CreateRateRange): Promise<RoomRateData[]> {
+  /**
+   * Sets the rate of every night of [startsOn, endsOn), or of none: the nights that already have one are only changed if
+   * `mayReplace` authorises it.
+   */
+  async setRange({ roomTypeId, startsOn, endsOn, amountUsd }: RateRange, mayReplace = false): Promise<RoomRateData[]> {
     validateInterval(startsOn, endsOn, 'startsOn', 'endsOn');
     if (Date.parse(endsOn) - Date.parse(startsOn) > MAX_RANGE_NIGHTS * 86_400_000) {
       throw new UnprocessableEntityException(`El rango no puede superar ${MAX_RANGE_NIGHTS} noches.`);
     }
-    return this.createNights(roomTypeId, nightsBetween(startsOn, endsOn), amountUsd);
+    const nights = nightsBetween(startsOn, endsOn);
+    const { created, replaced } = await this.setNights(roomTypeId, nights, amountUsd, mayReplace);
+    return [...created, ...replaced].sort((a, b) => a.night.localeCompare(b.night));
   }
 
   async updateAmount(id: string, amountUsd: string): Promise<RoomRateData> {
@@ -62,7 +68,12 @@ export class RoomRatesService {
     return calculateStayPrice(arrival, departure, rates, rules);
   }
 
-  private createNights(roomTypeId: string, nights: string[], amountUsd: string): Promise<RoomRateData[]> {
+  private setNights(
+    roomTypeId: string,
+    nights: string[],
+    amountUsd: string,
+    mayReplace: boolean,
+  ): Promise<RateChanges> {
     const amount = validateAmount(amountUsd);
     this.assertNotPast(nights[0]);
     return this.rates.transaction(async (tx) => {
@@ -72,11 +83,18 @@ export class RoomRatesService {
       const last = nights[nights.length - 1];
       const existing = (await tx.list({ roomTypeId, from: nights[0] })).filter(({ night }) => night <= last);
       if (existing.length > 0) {
-        throw new ConflictException(
-          `Ya hay tarifa para ${existing.length} noche(s) del tipo; la primera es ${existing[0].night}.`,
+        if (!mayReplace) throw new RatesExistException(existing.length, existing[0].night);
+        await tx.updateAmounts(
+          existing.map(({ id }) => id),
+          amount,
         );
       }
-      return tx.create(nights.map((night) => ({ roomTypeId, night, amountUsd: amount })));
+      const taken = new Set(existing.map(({ night }) => night));
+      const empty = nights.filter((night) => !taken.has(night));
+      return {
+        created: await tx.create(empty.map((night) => ({ roomTypeId, night, amountUsd: amount }))),
+        replaced: existing.map((rate) => ({ ...rate, amountUsd: amount })),
+      };
     });
   }
 

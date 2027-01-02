@@ -2219,7 +2219,7 @@
     },
     "/api/v1/tarifas/rango": {
       "post": {
-        "operationId": "RoomRates.createRange",
+        "operationId": "RoomRates.setRange",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -2243,6 +2243,9 @@
                     "format": "date",
                     "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
                   },
+                  "reemplazar": {
+                    "type": "boolean"
+                  },
                   "amountUsd": {
                     "pattern": "^\\d{1,11}(\\.\\d{1,2})?$",
                     "type": "string"
@@ -2260,7 +2263,7 @@
         },
         "responses": {
           "201": {
-            "description": "Crea la tarifa de cada noche de un rango",
+            "description": "Pone la misma tarifa a cada noche de un rango",
             "headers": {
               "X-Request-Id": {
                 "description": "Identificador de la solicitud, generado por la API.",
@@ -2308,8 +2311,8 @@
             "$ref": "#/components/responses/Error500"
           }
         },
-        "summary": "Crea la tarifa de cada noche de un rango",
-        "description": "Roles: administrador.",
+        "summary": "Pone la misma tarifa a cada noche de un rango",
+        "description": "Roles: administrador. Si alguna noche ya tiene tarifa, la cambia solo con `reemplazar: true`; si no, responde `409` con el tipo `tarifas-existentes` y no guarda nada.",
         "security": [
           {
             "bearer": []

@@ -60,12 +60,12 @@ Todas las rutas siguientes son relativas a `/api/v1` y requieren `Authorization:
 | Operación en `/api/v1/tarifas` | Rol |
 | --- | --- |
 | `POST /` con `{"roomTypeId":"1","night":"2027-05-10","amountUsd":"100.00"}` | Administración |
-| `POST /rango` con `{"roomTypeId":"1","startsOn":"2027-05-10","endsOn":"2027-05-15","amountUsd":"100.00"}` | Administración |
+| `POST /rango` con `{"roomTypeId":"1","startsOn":"2027-05-10","endsOn":"2027-05-15","amountUsd":"100.00"}`, y `"reemplazar":true` opcional | Administración |
 | `PATCH /:id` con `{"amountUsd":"120.00"}` | Administración |
 | `GET /?roomTypeId=1&from=2027-05-10&to=2027-05-15` y `GET /:id` | Ambos |
 
 - Los importes son texto decimal en USD. `endsOn` y `to` se excluyen: el rango del ejemplo crea las noches del 10 al 14.
-- Un rango admite hasta 366 noches y se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa.
+- Un rango admite hasta 366 noches y se guarda completo o no se guarda. Si alguna noche ya tiene tarifa, responde `409` de tipo `tarifas-existentes`, salvo que se envíe `"reemplazar": true`, que le pone el precio nuevo. Las reservas ya confirmadas no cambian.
 - Un importe cero o una noche pasada (fecha de `America/Guayaquil`) devuelve `422`; un tipo desactivado, `409`.
 - [RoomRatesService](../src/application/use-cases/room-rates.service.ts) calcula el importe base de una estancia e informa las noches sin tarifa o con tarifas solapadas. Aún no tiene endpoint: lo usarán las reservas.
 

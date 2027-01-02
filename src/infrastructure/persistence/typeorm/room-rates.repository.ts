@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import type {
   RoomRateData,
   RoomRateQuery,
@@ -46,6 +46,9 @@ export class TypeOrmRoomRatesRepository implements RoomRatesPort {
             'Ya existe una tarifa para ese tipo y noche.',
           );
           return rows.map(toRate);
+        },
+        updateAmounts: async (ids, amountUsd) => {
+          await manager.update(RoomRate, { id: In(ids) }, { amountUsd });
         },
       };
       return withAudit(manager, () => operation(rates));

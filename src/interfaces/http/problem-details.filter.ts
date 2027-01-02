@@ -3,6 +3,7 @@ import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger 
 import { HttpAdapterHost } from '@nestjs/core';
 import type { RateProblem } from '../../domain/pricing/base-amount';
 import { CancellationRequiredException } from '../../application/cancellation-required.exception';
+import { RatesExistException } from '../../application/rates-exist.exception';
 import { RateProblemException } from '../../application/rate-problem.exception';
 import { ensureRequestId } from './request-id.interceptor';
 
@@ -134,6 +135,9 @@ function toProblemDetails(status: number, exception: unknown, requestId: string)
       type: `${PROBLEM_TYPE_BASE_URI}cancelacion-sin-autorizar`,
       title: 'Cancelación sin autorizar',
     };
+  }
+  if (exception instanceof RatesExistException) {
+    return { ...problem, type: `${PROBLEM_TYPE_BASE_URI}tarifas-existentes`, title: 'Tarifas existentes' };
   }
   if (!(exception instanceof RateProblemException)) return problem;
 

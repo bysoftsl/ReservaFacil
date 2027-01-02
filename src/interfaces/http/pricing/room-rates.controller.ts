@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
-import type { RoomRateData } from '../../../application/ports/out/room-rates.port';
+import type { RateChanges } from '../../../application/ports/out/room-rates.port';
 import { RoomRatesService } from '../../../application/use-cases/room-rates.service';
 import { Audited } from '../../../infrastructure/audit/audited.decorator';
 import { Roles } from '../../../infrastructure/auth/auth.decorators';
@@ -17,17 +17,23 @@ import {
 import { Contract } from '../openapi/contract.decorator';
 
 const AuditedRates = () =>
-  Audited<RoomRateData[]>({
+  Audited<RateChanges>({
     action: 'crear_tarifa',
     resource: 'tarifa',
-    describe: (created) => [
-      {
-        action: 'crear_tarifa',
-        resourceType: 'tarifa',
-        resourceId: created.length === 1 ? created[0].id : null,
-        recordCount: created.length,
-      },
-    ],
+    describe: ({ created, replaced }) =>
+      (
+        [
+          ['crear_tarifa', created],
+          ['modificar_tarifa', replaced],
+        ] as const
+      )
+        .filter(([, rates]) => rates.length > 0)
+        .map(([action, rates]) => ({
+          action,
+          resourceType: 'tarifa',
+          resourceId: rates.length === 1 ? rates[0].id : null,
+          recordCount: rates.length,
+        })),
   });
 
 @Controller('tarifas')
@@ -61,10 +67,18 @@ export class RoomRatesController {
   }
 
   @Post('rango')
-  @Contract('Crea la tarifa de cada noche de un rango', { 201: 'TarifasCreadas' }, { errors: [404, 409, 422] })
+  @Contract(
+    'Pone la misma tarifa a cada noche de un rango',
+    { 201: 'TarifasCreadas' },
+    {
+      errors: [404, 409, 422],
+      description:
+        'Si alguna noche ya tiene tarifa, la cambia solo con `reemplazar: true`; si no, responde `409` con el tipo `tarifas-existentes` y no guarda nada.',
+    },
+  )
   @AuditedRates()
-  async createRange(@Body() body: CreateRoomRateRangeDto, @Res({ passthrough: true }) response: ServerResponse) {
-    const rates = await this.rates.createRange(body);
+  async setRange(@Body() body: CreateRoomRateRangeDto, @Res({ passthrough: true }) response: ServerResponse) {
+    const rates = await this.rates.setRange(body, body.reemplazar);
     const { roomTypeId, startsOn, endsOn } = body;
     response.setHeader('Location', `/api/v1/tarifas?roomTypeId=${roomTypeId}&from=${startsOn}&to=${endsOn}`);
     return { items: rates.map(toRateResponse) };

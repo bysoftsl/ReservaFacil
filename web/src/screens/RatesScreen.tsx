@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ApiError, listAll, loadCatalog, request } from '../api.ts';
 import type { Rate, Role, RoomType } from '../api.ts';
-import { addDays, hotelNow, parseUsd, plural, showDate, showUsd } from '../format.ts';
+import { addDays, compareUsd, countNights, hotelNow, parseUsd, plural, showDate, showUsd } from '../format.ts';
 import { Field, Header, Loaded, Sheet, textOf, toast, useLoad } from '../ui.tsx';
 
 const NIGHTS = 28;
@@ -168,9 +168,49 @@ function RateSheet({ type, rate, onClose }: { type: RoomType; rate: Rate; onClos
   );
 }
 
+interface Range {
+  startsOn: string;
+  /** Left out, as in the API. */
+  endsOn: string;
+  amountUsd: string;
+}
+
 function RangeSheet({ type, night, onClose }: { type: RoomType; night: string; onClose: () => void }) {
+  const [conflict, setConflict] = useState<{ range: Range; existing: Rate[] } | null>(null);
+  const save = async (range: Range, replace: object) => {
+    const body = { roomTypeId: type.id, ...range, ...replace };
+    const { items } = await request<{ items: Rate[] }>('POST', '/tarifas/rango', body);
+    toast(`Tarifa puesta en ${plural(items.length, 'noche', 'noches')}`);
+    onClose();
+  };
+  if (conflict !== null) {
+    const { range, existing } = conflict;
+    const prices = existing.map(({ amountUsd }) => amountUsd).sort(compareUsd);
+    const [lowest, highest] = [prices[0], prices[prices.length - 1]];
+    return (
+      <Sheet
+        title="Ya hay noches con tarifa"
+        submit="Cambiar el precio"
+        onClose={onClose}
+        onSubmit={() => save(range, { reemplazar: true })}
+      >
+        <p>
+          Todavía no ha cambiado nada. De las {plural(countNights(range.startsOn, range.endsOn), 'noche', 'noches')} del{' '}
+          {showDate(range.startsOn)} al {showDate(addDays(range.endsOn, -1))},{' '}
+          <strong>
+            {existing.length} ya {existing.length === 1 ? 'tiene' : 'tienen'} tarifa
+          </strong>
+          : {lowest === highest ? showUsd(lowest) : `entre ${showUsd(lowest)} y ${showUsd(highest)}`}.
+        </p>
+        <p className="note">
+          Si continúas, todas quedarán a {showUsd(range.amountUsd)}. Las reservas ya confirmadas conservan su precio.
+        </p>
+      </Sheet>
+    );
+  }
   return (
     <Sheet
+      key="range"
       title="Poner tarifa"
       submit="Guardar"
       onClose={onClose}
@@ -178,18 +218,20 @@ function RangeSheet({ type, night, onClose }: { type: RoomType; night: string; o
         const startsOn = textOf(form, 'first');
         const last = textOf(form, 'last');
         if (last < startsOn) throw new ApiError('La última noche no puede ser anterior a la primera.');
-        const { items } = await request<{ items: Rate[] }>('POST', '/tarifas/rango', {
-          roomTypeId: type.id,
-          startsOn,
-          // The API leaves out the end of the range.
-          endsOn: addDays(last, 1),
-          amountUsd: readAmount(form),
-        });
-        toast(`Tarifa puesta en ${plural(items.length, 'noche', 'noches')}`);
-        onClose();
+        const range = { startsOn, endsOn: addDays(last, 1), amountUsd: readAmount(form) };
+        try {
+          await save(range, {});
+        } catch (error: unknown) {
+          if (!(error instanceof ApiError) || error.type !== 'tarifas-existentes') throw error;
+          const { items } = await listAll<Rate>('/tarifas', { roomTypeId: type.id, from: startsOn, to: range.endsOn });
+          setConflict({ range, existing: items });
+        }
       }}
     >
-      <p>{type.name}: el mismo precio para todas las noches, que deben estar sin tarifa.</p>
+      <p>
+        {type.name}: el mismo precio para todas las noches. Si alguna ya tiene tarifa, te preguntaremos antes de
+        cambiarla.
+      </p>
       <div className="pair">
         <Field label="Primera noche">
           <input name="first" type="date" required min={hotelNow().date} defaultValue={night} />

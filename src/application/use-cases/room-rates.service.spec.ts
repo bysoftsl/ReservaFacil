@@ -16,6 +16,9 @@ class FakeRates implements RoomRatesPort, RoomRatesTransaction {
     this.rows.push(...created);
     return created;
   };
+  updateAmounts = async (ids: string[], amountUsd: string) => {
+    for (const id of ids) await this.updateAmount(id, amountUsd);
+  };
   updateAmount = async (id: string, amountUsd: string) => {
     this.rows = this.rows.map((row) => (row.id === id ? { ...row, amountUsd } : row));
   };
@@ -47,33 +50,53 @@ describe('RoomRatesService', () => {
   it('creates a rate from tonight on, never for a past night', async () => {
     await expect(service.create(rate)).resolves.toMatchObject({ ...rate, amountUsd: '100.00' });
     await expectRejection(service.create({ ...rate, night: '2027-05-09' }), 422);
-    await expectRejection(service.createRange({ ...range, startsOn: '2027-05-09' }), 422);
+    await expectRejection(service.setRange({ ...range, startsOn: '2027-05-09' }), 422);
   });
 
   it.each(['0', '0.00'])('rejects the amount %s', async (amountUsd) => {
     await expectRejection(service.create({ ...rate, amountUsd }), 422);
-    await expectRejection(service.createRange({ ...range, amountUsd }), 422);
+    await expectRejection(service.setRange({ ...range, amountUsd }), 422);
     await service.create(rate);
     await expectRejection(service.updateAmount('1', amountUsd), 422);
   });
 
   it('creates a range without the end date, or nothing if a night is taken', async () => {
-    await service.createRange(range);
+    await service.setRange(range);
     expect(store.rows.map(({ night, amountUsd }) => [night, amountUsd])).toEqual([
       ['2027-05-10', '90.50'],
       ['2027-05-11', '90.50'],
       ['2027-05-12', '90.50'],
     ]);
-    await expectRejection(service.createRange({ ...range, startsOn: '2027-05-12', endsOn: '2027-05-20' }), 409);
+    await expectRejection(service.setRange({ ...range, startsOn: '2027-05-12', endsOn: '2027-05-20' }), 409);
     await expectRejection(service.create({ ...rate, night: '2027-05-11' }), 409);
     await expect(service.create({ ...rate, night: '2027-05-13' })).resolves.toBeDefined();
-    await expect(service.createRange({ ...range, roomTypeId: '2' })).resolves.toHaveLength(3);
+    await expect(service.setRange({ ...range, roomTypeId: '2' })).resolves.toHaveLength(3);
+  });
+
+  it('replaces the rates of a range only if it is authorised, and only inside it (RF-045)', async () => {
+    await service.setRange(range);
+    const change = { ...range, startsOn: '2027-05-11', endsOn: '2027-05-15', amountUsd: '120' };
+    await expectRejection(service.setRange(change), 409);
+    await expect(service.setRange(change, true)).resolves.toMatchObject(
+      ['11', '12', '13', '14'].map((day) => ({ night: `2027-05-${day}`, amountUsd: '120.00' })),
+    );
+    expect(store.rows.map(({ night, amountUsd }) => [night, amountUsd])).toEqual([
+      ['2027-05-10', '90.50'],
+      ['2027-05-11', '120.00'],
+      ['2027-05-12', '120.00'],
+      ['2027-05-13', '120.00'],
+      ['2027-05-14', '120.00'],
+    ]);
+    await expectRejection(service.setRange({ ...change, startsOn: '2027-05-09' }, true), 422);
+    await expectRejection(service.setRange({ ...change, amountUsd: '0' }, true), 422);
+    store.type = { active: false };
+    await expectRejection(service.setRange(change, true), 409);
   });
 
   it('limits a range to 1-366 nights', async () => {
-    await expectRejection(service.createRange({ ...range, endsOn: range.startsOn }), 422);
-    await expectRejection(service.createRange({ ...range, endsOn: '2028-05-11' }), 422);
-    await expect(service.createRange({ ...range, endsOn: '2028-05-10' })).resolves.toHaveLength(366);
+    await expectRejection(service.setRange({ ...range, endsOn: range.startsOn }), 422);
+    await expectRejection(service.setRange({ ...range, endsOn: '2028-05-11' }), 422);
+    await expect(service.setRange({ ...range, endsOn: '2028-05-10' })).resolves.toHaveLength(366);
   });
 
   it('needs an existing and active type', async () => {
@@ -95,7 +118,7 @@ describe('RoomRatesService', () => {
   });
 
   it('calculates with the rates of the requested type only', async () => {
-    await service.createRange(range);
+    await service.setRange(range);
     await service.create({ ...rate, roomTypeId: '2' });
     await expect(service.calculatePrice('1', '2027-05-10', '2027-05-12', [])).resolves.toMatchObject({
       ok: true,
