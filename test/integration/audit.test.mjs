@@ -76,6 +76,21 @@ test('functional audit (task 15)', { timeout: 60000 }, async (t) => {
   const range = { roomTypeId: type.id, startsOn: '2090-05-01', endsOn: '2090-05-31', amountUsd: '100' };
   const rates = await expectEvents('POST', '/tarifas/rango', admin, range, 201, [['crear_tarifa', 'tarifa', null]]);
   assert.equal(rates.recorded[0].recordCount, 30);
+  const replaced = await expectEvents(
+    'POST',
+    '/tarifas/rango',
+    admin,
+    { ...range, startsOn: '2090-05-29', endsOn: '2090-06-02', reemplazar: true },
+    201,
+    [
+      ['crear_tarifa', 'tarifa', null],
+      ['modificar_tarifa', 'tarifa', null],
+    ],
+  );
+  assert.deepEqual(
+    replaced.recorded.map(({ recordCount }) => recordCount),
+    [2, 2],
+  );
 
   const stay = (arrival, departure, extra = {}) => ({
     roomId: room.id,

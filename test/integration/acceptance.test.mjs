@@ -399,6 +399,7 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     for (const [method, path, body] of [
       ['POST', '/tarifas', { roomTypeId: type.id, night: '2090-07-01', amountUsd: '1' }],
       ['POST', '/tarifas/rango', range],
+      ['POST', '/tarifas/rango', { ...range, startsOn: '2090-05-10', reemplazar: true }],
       ['PATCH', `/tarifas/${id}`, { amountUsd: '1' }],
     ]) {
       assert.equal((await request(method, path, reception, body)).status, 403);
@@ -422,6 +423,38 @@ test('acceptance criteria available up to task 8', { timeout: 60000 }, async (t)
     const listed = await request('GET', headers.get('location').replace('/api/v1', ''), reception);
     assert.deepEqual(listed.body, { items: body.items, nextCursor: null });
     await rates.delete(body.items.map(({ id }) => id));
+  });
+
+  await t.test('a range replaces the rates it finds only if it is authorised', async () => {
+    const range = { roomTypeId: type.id, startsOn: '2090-05-09', endsOn: '2090-05-12', amountUsd: '130' };
+    const [before] = await rates.find();
+    for (const body of [range, { ...range, reemplazar: false }]) {
+      const conflict = await request('POST', '/tarifas/rango', admin, body);
+      assert.equal(conflict.status, 409);
+      assert.match(conflict.body.type, /\/tarifas-existentes$/);
+    }
+    assert.equal((await request('POST', '/tarifas/rango', admin, { ...range, reemplazar: 'true' })).status, 400);
+    assert.deepEqual(await rates.find(), [before]);
+
+    // Two at the same time leave every shared night with one rate, the same as its neighbours.
+    const responses = await Promise.all(
+      ['130', '140'].map((amountUsd) =>
+        request('POST', '/tarifas/rango', admin, { ...range, amountUsd, reemplazar: true }),
+      ),
+    );
+    assert.deepEqual(
+      responses.map(({ status }) => status),
+      [201, 201],
+    );
+    const after = await rates.find({ order: { night: 'ASC' } });
+    assert.deepEqual(
+      after.map(({ night }) => night),
+      ['2090-05-09', '2090-05-10', '2090-05-11'],
+    );
+    assert.equal(new Set(after.map(({ amountUsd }) => amountUsd)).size, 1);
+    assert.equal(after[1].id, before.id);
+    await rates.delete([after[0].id, after[2].id]);
+    await rates.update(before.id, { amountUsd: before.amountUsd });
   });
 
   await t.test('lists rates by type and dates, with cursors bound to the filters', async () => {

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { RoomRateData } from '../../../application/ports/out/room-rates.port';
 import { IsCalendarDate } from '../calendar-date.dto';
 import { IsResourceId } from '../id.dto';
@@ -32,6 +32,11 @@ export class CreateRoomRateRangeDto extends UpdateRoomRateDto {
 
   @IsCalendarDate()
   endsOn!: string;
+
+  /** Authorises changing the nights that already have a rate (RF-045). */
+  @IfPresent()
+  @IsBoolean()
+  reemplazar?: boolean;
 }
 
 export class RoomRateListDto {

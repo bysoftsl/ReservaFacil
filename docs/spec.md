@@ -1089,6 +1089,13 @@ Característica: Tarifas, importes y movimientos
     Cuando modifica el importe de la tarifa
     Entonces el nuevo importe queda registrado
 
+  @CA-118 @RF-045 @RNF-015
+  Escenario: Cambio de las tarifas de varias noches
+    Dado un rango en el que solo algunas noches tienen tarifa
+    Cuando el administrador pone un precio a todo el rango
+    Entonces se le pregunta antes de cambiar las noches que ya la tienen, y mientras tanto no se guarda nada
+    Y si lo confirma, todas quedan con el precio nuevo y las reservas confirmadas conservan su importe
+
   @CA-046 @RF-046
   Escenario: Importe base con tarifas variables
     Dado una estancia con entrada el día 10 y salida el día 12 del mismo mes
@@ -1373,7 +1380,7 @@ conservarse conforme a la política de retención que se defina.
 - **Búsqueda de reservas (RF-077).** No distingue mayúsculas ni tildes. Cada palabra debe estar en el nombre o en el documento, o coincidir con el número completo de la habitación. Se envía con `POST` y cada página genera un evento de auditoría, como cualquier listado de huéspedes.
 - **Interfaz web (RNF-015).** Se desarrolla con React y TypeScript en `web/` y la sirve la misma aplicación que la API.
 - **Último administrador (RF-005, RF-006).** Siempre quedará al menos un Administrador activo: desactivar al último o quitarle el rol devuelve `409`.
-- **Tarifas (RF-044, RF-045).** Se definen por noche o por un rango `[inicio, fin)` de hasta 366 noches, que se crea completo o se rechaza con `409` si alguna noche ya tiene tarifa. El importe es mayor que cero. No se crean ni modifican tarifas de noches pasadas, según la fecha del hotel, ni se crean para tipos desactivados. Ambos roles pueden consultarlas; solo el Administrador las escribe.
+- **Tarifas (RF-044, RF-045).** Se definen por noche o por un rango `[inicio, fin)` de hasta 366 noches, que se guarda completo o no se guarda. Si alguna noche ya tiene tarifa, el `409` usa el tipo `tarifas-existentes`; el Administrador autoriza cambiarla con `reemplazar: true`. Las reservas confirmadas conservan su importe. El importe es mayor que cero. No se crean ni modifican tarifas de noches pasadas, según la fecha del hotel, ni se crean para tipos desactivados. Ambos roles pueden consultarlas; solo el Administrador las escribe.
 - **Disponibilidad (RF-018).** El tipo es opcional. La respuesta muestra, por tipo, las habitaciones libres, cuántas reservas más se pueden aceptar y el importe base; si falta una tarifa, indica las noches sin precio. Se rechazan con `422` las entradas pasadas y las estancias de más de 90 noches.
 - **Inicio de un bloqueo (RF-015, RF-016).** No puede ser una fecha pasada.
 - **Alta de reservas (RF-019, RF-020, RF-022, RF-030, RF-074).** Cada reserva o solicitud guarda su propia copia de los datos del titular. El documento de identidad es texto libre, para admitir pasaportes extranjeros. Si no hay habitación, la solicitud pasa a la lista de espera aunque falten tarifas; las tarifas se exigen al confirmar.

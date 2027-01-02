@@ -18,11 +18,18 @@ export interface RoomRateQuery {
   limit?: number;
 }
 
+/** What setting the rate of several nights did, which is also what is audited. */
+export interface RateChanges {
+  created: RoomRateData[];
+  replaced: RoomRateData[];
+}
+
 export interface RoomRatesTransaction {
   /** Locks the type, so that its rates cannot be created nor the type deactivated at the same time. */
   lockRoomType(id: string): Promise<{ active: boolean } | null>;
   list(query: RoomRateQuery): Promise<RoomRateData[]>;
   create(rates: Omit<RoomRateData, 'id'>[]): Promise<RoomRateData[]>;
+  updateAmounts(ids: string[], amountUsd: string): Promise<void>;
 }
 
 export interface RoomRatesPort {

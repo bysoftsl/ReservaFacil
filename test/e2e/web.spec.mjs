@@ -439,8 +439,14 @@ test('CA-113: the rates of each night are seen by both roles and set by an admin
   await sheet.getByLabel('Última noche').fill(hotelDate(3));
   await sheet.getByLabel('Precio por noche en USD').fill('120');
   await button(sheet, 'Guardar').click();
-  await expect(sheet.getByRole('alert')).toContainText('Ya hay tarifa para 1 noche(s)');
-  await sheet.getByLabel('Primera noche').fill(hotelDate(2));
+  await expect(sheet).toContainText('1 ya tiene tarifa: $95.50');
+  await fits(page);
+  await button(sheet, 'Volver').click();
+  await expect(nights.nth(2)).toContainText('—');
+
+  await button(page, 'Poner tarifa a varias noches').click();
+  await sheet.getByLabel('Última noche').fill(hotelDate(3));
+  await sheet.getByLabel('Precio por noche en USD').fill('120');
   await button(sheet, 'Guardar').click();
   await expect(nights.nth(3)).toContainText('$120');
   expect(await ratesOf()).toEqual([
@@ -462,6 +468,35 @@ test('CA-113: the rates of each night are seen by both roles and set by an admin
   await expect(reception.locator('.cal')).toContainText('$95.50');
   await expect(reception.locator('.cal button')).toHaveCount(0);
   await expect(button(reception, 'Poner tarifa a varias noches')).toHaveCount(0);
+});
+
+test('CA-118: a new price for many nights is confirmed first and keeps the reservations', async ({ api, web }) => {
+  const { type, room } = await api.prepareRoom(hotelDate(1), hotelDate(4));
+  const booking = await api.ok(
+    'POST',
+    '/reservas',
+    api.reception,
+    stay({ roomId: room.id }, hotelDate(1), hotelDate(3)),
+  );
+  const page = await web.open('administrador');
+  await page.goto('/#/tarifas');
+  await button(page, type.name).click();
+  const nights = page.locator('.cal button');
+  const sheet = page.getByRole('dialog');
+  await expect(nights.nth(1)).toContainText('$80');
+  await button(page, 'Poner tarifa a varias noches').click();
+  await sheet.getByLabel('Primera noche').fill(hotelDate(2));
+  await sheet.getByLabel('Última noche').fill(hotelDate(5));
+  await sheet.getByLabel('Precio por noche en USD').fill('150');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet).toContainText('De las 4 noches');
+  await expect(sheet).toContainText('2 ya tienen tarifa: $80.00');
+  await button(sheet, 'Cambiar el precio').dblclick();
+  await expect(page.getByRole('status')).toHaveText('Tarifa puesta en 4 noches');
+  await expect(nights.nth(1)).toContainText('$80');
+  for (const night of [2, 3, 4, 5]) await expect(nights.nth(night)).toContainText('$150');
+  await expect(nights.nth(6)).toContainText('—');
+  expect((await api.ok('GET', `/reservas/${booking.id}`, api.admin)).totalUsd).toBe('160.00');
 });
 
 test('CA-114: an administrator adds, changes and deactivates types and rooms', async ({ web }) => {
