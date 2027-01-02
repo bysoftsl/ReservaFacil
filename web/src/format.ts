@@ -37,7 +37,7 @@ export function showDate(date: string, options: Intl.DateTimeFormatOptions = {})
   }).format(new Date(date));
 }
 
-export function showInstant(instant: string): string {
+export function showInstant(instant: string, options: Intl.DateTimeFormatOptions = {}): string {
   return new Intl.DateTimeFormat('es', {
     timeZone: HOTEL_ZONE,
     day: 'numeric',
@@ -45,6 +45,7 @@ export function showInstant(instant: string): string {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
+    ...options,
   }).format(new Date(instant));
 }
 
@@ -63,6 +64,15 @@ export function parseUsd(typed: string): string | null {
   if (match === null) return null;
   const amount = `${BigInt(match[1])}.${(match[2] ?? '').padEnd(2, '0')}`;
   return amount === '0.00' ? null : amount;
+}
+
+/** As `parseUsd`, for a percentage above 0 and up to 100, with at most 6 decimals. */
+export function parsePercentage(typed: string): string | null {
+  const match = /^(\d{1,3})(?:[.,](\d{1,6}))?$/.exec(typed.trim());
+  if (match === null) return null;
+  const decimals = (match[2] ?? '').replace(/0+$/, '');
+  const percentage = `${Number(match[1])}${decimals && `.${decimals}`}`;
+  return Number(percentage) > 0 && Number(percentage) <= 100 ? percentage : null;
 }
 
 export function compareUsd(a: string, b: string): number {

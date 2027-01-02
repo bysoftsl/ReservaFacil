@@ -1,5 +1,5 @@
 import { listAll, loadCatalog, request } from '../api.ts';
-import type { Balance, Catalog, Notice, Reservation, Room, WaitlistRequest } from '../api.ts';
+import type { Balance, Catalog, ChangeRequest, Notice, Reservation, Role, Room, WaitlistRequest } from '../api.ts';
 import { hotelNow, plural, showDate, showUsd } from '../format.ts';
 import { Loaded, useLoad, useRefreshOnReturn } from '../ui.tsx';
 
@@ -9,15 +9,19 @@ const noticeTitles: Record<Notice['type'], string> = {
   disponibilidad: 'Ya hay habitación',
 };
 
-async function loadToday() {
+async function loadToday(role: Role) {
   const { date } = hotelNow();
-  const [catalog, arrivals, departures, notices, waiting] = await Promise.all([
+  const [catalog, arrivals, departures, notices, waiting, changes] = await Promise.all([
     loadCatalog(),
     // Without a first date, so that whoever did not arrive on a previous day is not forgotten.
     listAll<Reservation>('/reservas', { status: 'confirmada', arrivalTo: date }),
     listAll<Reservation>('/reservas', { status: 'en_estancia', departureTo: date }),
     listAll<Notice>('/avisos', { status: 'vigente' }),
     listAll<WaitlistRequest>('/solicitudes-en-espera', { status: 'en_espera' }),
+    // Only an administrator can see them and decide.
+    role === 'administrador'
+      ? listAll<ChangeRequest>('/solicitudes-de-cambio', { status: 'pendiente' })
+      : { items: [] },
   ]);
   const balances = await Promise.all(
     departures.items.map(({ id }) => request<{ saldo: Balance }>('GET', `/reservas/${id}/movimientos?limit=1`)),
@@ -29,17 +33,18 @@ async function loadToday() {
     departures: departures.items.map((reservation, index) => ({ reservation, saldo: balances[index].saldo })),
     notices: notices.items,
     waiting: waiting.items.length,
+    changes: changes.items.length,
   };
 }
 
-export function TodayScreen() {
-  const state = useLoad('today', loadToday);
+export function TodayScreen({ role }: { role: Role }) {
+  const state = useLoad('today', () => loadToday(role));
   const { reload } = state;
   useRefreshOnReturn(reload);
 
   return (
     <Loaded state={state}>
-      {({ date, catalog, arrivals, departures, notices, waiting }) => {
+      {({ date, catalog, arrivals, departures, notices, waiting, changes }) => {
         const rooms = [...catalog.rooms.values()].filter(({ active }) => active);
         const count = (...states: Room['operationalState'][]) =>
           rooms.filter(({ operationalState }) => states.includes(operationalState)).length;
@@ -67,6 +72,17 @@ export function TodayScreen() {
                 </button>
               </div>
             </header>
+            {changes > 0 && (
+              <div className="alert">
+                <span>
+                  <b>{changes === 1 ? 'Un cambio por aprobar' : `${changes} cambios por aprobar`}</b>
+                  Recepción espera tu decisión
+                </span>
+                <a className="b s" href="#/cambios">
+                  Revisar
+                </a>
+              </div>
+            )}
             {notices.length > 0 && (
               <section aria-label="Avisos">
                 {notices.map((notice) => (

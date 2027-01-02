@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addDays, compareUsd, countNights, hotelNow, parseUsd, showDate, showUsd } from './format.ts';
+import { addDays, compareUsd, countNights, hotelNow, parsePercentage, parseUsd, showDate, showUsd } from './format.ts';
 
 test('the date and time are those of the hotel, not of the device', () => {
   assert.deepEqual(hotelNow(new Date('2027-01-02T04:59:00Z')), { date: '2027-01-01', time: '23:59' });
@@ -28,4 +28,12 @@ test('amounts are compared and shown without losing cents', () => {
   assert.equal(compareUsd('5.00', '5.00'), 0);
   assert.equal(showUsd('1234567.80'), '$1,234,567.80');
   assert.equal(showUsd('0.50'), '$0.50');
+});
+
+test('percentages go from above 0 to 100, as the API returns them', () => {
+  const cases = { 15: '15', '2,5': '2.5', '012.500': '12.5', 100: '100', '0,000001': '0.000001' };
+  for (const [typed, value] of Object.entries(cases)) assert.equal(parsePercentage(typed), value, typed);
+  for (const typed of ['', '0', '0,0', '100,1', '-5', '15 %', '1.000,5', '0,0000001']) {
+    assert.equal(parsePercentage(typed), null, typed);
+  }
 });

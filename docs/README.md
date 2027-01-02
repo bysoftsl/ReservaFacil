@@ -4,7 +4,7 @@ API REST e interfaz web para gestionar el inventario de habitaciones de un hotel
 
 ## Estado del proyecto
 
-🚧 Están implementadas las tareas 1 a 20 del plan. Faltan las pantallas de administración (Tarea 21), que de momento se usan por la API. Antes de usarla con datos reales faltan las decisiones y comprobaciones de la [guía de operación](./operacion.md).
+🚧 Están implementadas las tareas 1 a 21 del plan, incluida toda la interfaz web. Antes de usarla con datos reales faltan las decisiones y comprobaciones de la [guía de operación](./operacion.md).
 
 ## Arranque local
 
@@ -220,9 +220,9 @@ Ejecuta antes `npm run migration:run`; las sesiones abiertas dejan de valer y ha
 
 GitHub ejecuta todas las pruebas en cada PR, salvo la de rendimiento: [pruebas.yml](../.github/workflows/pruebas.yml).
 
-## Interfaz web — Tareas 19 y 20
+## Interfaz web — Tareas 19 a 21
 
-Está en [web/](../web) y la sirve la misma aplicación, así que solo hay un despliegue. Incluye Acceso, Hoy, Reservas, Nueva, Habitaciones, Lista de espera y la cuenta (en «Más»).
+Está en [web/](../web) y la sirve la misma aplicación, así que solo hay un despliegue. Incluye Acceso, Hoy, Reservas, Nueva, Habitaciones y Más, con la lista de espera, las tarifas y la cuenta. El administrador tiene además en «Más» los cambios por aprobar, los tipos y habitaciones, los impuestos y cargos, el personal y la auditoría.
 
 | Comando | Qué hace |
 | --- | --- |

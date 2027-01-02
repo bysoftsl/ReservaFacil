@@ -129,6 +129,13 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export const textOf = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
+/** What is different in `next`. Saving without having changed anything is a mistake worth telling. */
+export function changedFields<T extends object>(current: T, next: Partial<T>): Partial<T> {
+  const changes = Object.entries(next).filter(([name, value]) => current[name as keyof T] !== value);
+  if (changes.length === 0) throw new ApiError('No has cambiado ningún dato.');
+  return Object.fromEntries(changes) as Partial<T>;
+}
+
 /** Runs one action at a time, so that a double click does not send it twice. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
@@ -222,5 +229,35 @@ export function Sheet({
         </div>
       </form>
     </Panel>
+  );
+}
+
+/** Inside the form of a record: deactivating asks first, and activating does not need it. */
+export function ActiveButton({
+  active,
+  onDeactivate,
+  onActivate,
+}: {
+  active: boolean;
+  onDeactivate: () => void;
+  onActivate: () => Promise<void>;
+}) {
+  const { busy, error, run } = useAction();
+  return (
+    <>
+      <button
+        type="button"
+        className={active ? 'b s d' : 'b s'}
+        disabled={busy}
+        onClick={active ? onDeactivate : () => void run(onActivate)}
+      >
+        {active ? 'Desactivar' : 'Volver a activar'}
+      </button>
+      {error !== '' && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

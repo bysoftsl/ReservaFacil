@@ -357,6 +357,320 @@ test('CA-111: the waiting list says who fits, confirms with the price and withdr
   await expect(page.getByText('Confirmada', { exact: true })).toBeVisible();
 });
 
+test('CA-112: an administrator decides on the changes that reception asked for', async ({ api, web }) => {
+  const { room } = await api.prepareRoom(hotelDate(1), hotelDate(10));
+  const name = `Cambio ${room.number}`;
+  const book = (from, to, guest) =>
+    api.ok('POST', '/reservas', api.reception, stay({ roomId: room.id }, hotelDate(from), hotelDate(to), guest));
+  const first = await book(1, 3, name);
+  const blocker = await book(3, 5, 'Otra Persona');
+  const ask = () =>
+    api.ok('PATCH', `/reservas/${first.id}`, api.reception, { arrival: hotelDate(2), departure: hotelDate(5) });
+  const current = () => api.ok('GET', `/reservas/${first.id}`, api.admin);
+  await ask();
+
+  const page = await web.open('administrador');
+  await expect(page.getByText(/por aprobar/).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Revisar' }).click();
+  const item = page.getByRole('region', { name });
+  await expect(item).toContainText('recepcionista');
+  await expect(item).toContainText(`habitación ${room.number}`);
+  await fits(page);
+  const sheet = page.getByRole('dialog');
+
+  await button(item, 'Rechazar').click();
+  await button(sheet, 'Rechazar').click();
+  await expect(item).toHaveCount(0);
+  expect(await current()).toMatchObject({ status: 'confirmada', arrival: hotelDate(1), departure: hotelDate(3) });
+
+  // There is still no room: nothing changes until the cancellation is authorised.
+  await ask();
+  await page.reload();
+  await button(item, 'Aprobar').click();
+  await button(sheet, 'Comprobar y aprobar').click();
+  await expect(sheet).toContainText('Todavía no ha cambiado nada');
+  await button(sheet, 'Volver').click();
+  expect(await current()).toMatchObject({ status: 'confirmada', arrival: hotelDate(1) });
+
+  await api.ok('POST', `/reservas/${blocker.id}/cancelar`, api.admin, {});
+  await button(item, 'Aprobar').click();
+  await button(sheet, 'Comprobar y aprobar').dblclick();
+  await expect(page.getByRole('status')).toHaveText('Reserva actualizada. Total: $240.00');
+  expect(await current()).toMatchObject({ status: 'confirmada', arrival: hotelDate(2), departure: hotelDate(5) });
+
+  await book(5, 7, 'Otra Persona');
+  await api.ok('PATCH', `/reservas/${first.id}`, api.reception, { departure: hotelDate(6) });
+  await page.reload();
+  await button(item, 'Aprobar').click();
+  await button(sheet, 'Comprobar y aprobar').click();
+  await button(sheet, 'Cancelar y pasar a espera').click();
+  await expect(item).toHaveCount(0);
+  expect((await current()).status).toBe('cancelada');
+});
+
+test('CA-113: the rates of each night are seen by both roles and set by an administrator', async ({ api, web }) => {
+  const { type } = await api.prepareRoom(hotelDate(0), hotelDate(2));
+  const ratesOf = async () =>
+    (await api.ok('GET', `/tarifas?roomTypeId=${type.id}`, api.admin)).items.map(({ night, amountUsd }) => [
+      night,
+      amountUsd,
+    ]);
+  const page = await web.open('administrador');
+  await page.goto('/#/tarifas');
+  await button(page, type.name).click();
+  const nights = page.locator('.cal button');
+  await expect(nights).toHaveCount(28);
+  await expect(nights.nth(1)).toContainText('$80');
+  await expect(nights.nth(2)).toContainText('—');
+  await fits(page);
+
+  const sheet = page.getByRole('dialog');
+  await nights.nth(1).click();
+  await sheet.getByLabel('Precio por noche en USD').fill('0');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toContainText('mayor que cero');
+  await sheet.getByLabel('Precio por noche en USD').fill('95,5');
+  await button(sheet, 'Guardar').click();
+  await expect(nights.nth(1)).toContainText('$95.50');
+
+  await button(page, 'Poner tarifa a varias noches').click();
+  await expect(sheet.getByLabel('Primera noche')).toHaveValue(hotelDate(2));
+  await sheet.getByLabel('Primera noche').fill(hotelDate(1));
+  await sheet.getByLabel('Última noche').fill(hotelDate(3));
+  await sheet.getByLabel('Precio por noche en USD').fill('120');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toContainText('Ya hay tarifa para 1 noche(s)');
+  await sheet.getByLabel('Primera noche').fill(hotelDate(2));
+  await button(sheet, 'Guardar').click();
+  await expect(nights.nth(3)).toContainText('$120');
+  expect(await ratesOf()).toEqual([
+    [hotelDate(0), '80.00'],
+    [hotelDate(1), '95.50'],
+    [hotelDate(2), '120.00'],
+    [hotelDate(3), '120.00'],
+  ]);
+  await expect(button(page, 'Semanas anteriores')).toBeDisabled();
+  await button(page, 'Semanas siguientes').click();
+  await expect(nights.first()).toContainText('—');
+  await button(page, 'Semanas anteriores').click();
+  await expect(nights.nth(1)).toContainText('$95.50');
+
+  const reception = await web.open();
+  await reception.getByRole('link', { name: 'Más' }).click();
+  await reception.getByRole('link', { name: /Tarifas/ }).click();
+  await button(reception, type.name).click();
+  await expect(reception.locator('.cal')).toContainText('$95.50');
+  await expect(reception.locator('.cal button')).toHaveCount(0);
+  await expect(button(reception, 'Poner tarifa a varias noches')).toHaveCount(0);
+});
+
+test('CA-114: an administrator adds, changes and deactivates types and rooms', async ({ web }) => {
+  const name = `Tipo ${Date.now()}`;
+  const number = String(Date.now()).slice(-8);
+  const page = await web.open('administrador');
+  await page.getByRole('link', { name: 'Más' }).click();
+  await page.getByRole('link', { name: /Tipos y habitaciones/ }).click();
+  const sheet = page.getByRole('dialog');
+  const type = page.getByRole('region', { name });
+  const room = type.locator('.row', { hasText: number });
+
+  await button(page, 'Añadir tipo').click();
+  await sheet.getByLabel('Nombre').fill(name);
+  await sheet.getByLabel('Máximo de huéspedes').fill('2');
+  await button(sheet, 'Guardar').click();
+  await expect(type).toContainText('Hasta 2 huéspedes');
+
+  await button(page, 'Añadir habitación').click();
+  await sheet.getByLabel('Número').fill(number);
+  await sheet.getByLabel('Huéspedes').fill('3');
+  await sheet.getByLabel('Tipo').selectOption({ label: `${name} (hasta 2)` });
+  await sheet.getByLabel('Piso o ubicación').fill('Planta 9');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toHaveText('La capacidad supera el máximo del tipo.');
+  await sheet.getByLabel('Huéspedes').fill('2');
+  await button(sheet, 'Guardar').click();
+  await expect(room).toContainText('Planta 9');
+  await fits(page);
+
+  await button(type, 'Editar tipo').click();
+  await button(sheet, 'Desactivar').click();
+  await button(sheet, 'Desactivar').click();
+  await expect(sheet.getByRole('alert')).toHaveText('No se puede desactivar un tipo con habitaciones activas.');
+  await button(sheet, 'Volver').click();
+  await button(sheet, 'Volver').click();
+
+  await room.click();
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toHaveText('No has cambiado ningún dato.');
+  await sheet.getByLabel('Piso o ubicación').fill('Ático');
+  await button(sheet, 'Guardar').click();
+  await expect(room).toContainText('Ático');
+  await room.click();
+  await button(sheet, 'Desactivar').click();
+  await expect(sheet).toContainText('puedes volver a activarla');
+  await button(sheet, 'Desactivar').click();
+  await expect(room).toContainText('Desactivada');
+  await room.click();
+  await button(sheet, 'Volver a activar').click();
+  await expect(room).not.toContainText('Desactivada');
+});
+
+test('CA-115: taxes and charges are added to new prices and not to confirmed ones', async ({ api, web }) => {
+  const { type, room } = await api.prepareRoom(hotelDate(1), hotelDate(3));
+  const booking = await api.ok(
+    'POST',
+    '/reservas',
+    api.reception,
+    stay({ roomId: room.id }, hotelDate(1), hotelDate(2)),
+  );
+  const totalOf = async () => {
+    const query = `arrival=${hotelDate(2)}&departure=${hotelDate(3)}&guests=2&roomTypeId=${type.id}`;
+    return (await api.ok('GET', `/disponibilidad?${query}`, api.admin)).items[0].totalUsd;
+  };
+  const page = await web.open('administrador');
+  await page.goto('/#/impuestos');
+  const sheet = page.getByRole('dialog');
+  const add = async (fields) => {
+    await button(page, 'Añadir').click();
+    await fields();
+    await button(sheet, 'Guardar').click();
+  };
+  const [tax, charge] = [`Impuesto ${type.name}`, `Cargo ${type.name}`];
+  const row = (name) => page.locator('.row', { hasText: name });
+  await add(async () => {
+    await sheet.getByLabel('Nombre').fill(tax);
+    await sheet.getByRole('textbox', { name: 'Porcentaje' }).fill('101');
+  });
+  await expect(sheet.getByRole('alert')).toContainText('hasta 100');
+  await sheet.getByRole('textbox', { name: 'Porcentaje' }).fill('12,5');
+  await sheet.getByLabel('Calcularlo también sobre los cargos').check();
+  await button(sheet, 'Guardar').click();
+  await expect(row(tax)).toContainText('12,5 % de las noches y los cargos');
+  await add(async () => {
+    await sheet.getByLabel('Qué es').selectOption('cargo');
+    await sheet.getByLabel('Nombre').fill(charge);
+    await sheet.getByLabel('Se calcula como').selectOption('fijo_por_noche');
+    await sheet.getByLabel('Importe en USD').fill('4');
+    await expect(sheet.getByLabel('Calcularlo también sobre los cargos')).toHaveCount(0);
+  });
+  await expect(row(charge)).toContainText('$4.00 por noche');
+  await fits(page);
+  expect(await totalOf()).toBe('94.50');
+  expect((await api.ok('GET', `/reservas/${booking.id}`, api.admin)).totalUsd).toBe('80.00');
+
+  // From a percentage that also applies to the charges to a fixed amount, which cannot.
+  await row(tax).click();
+  await sheet.getByLabel('Se calcula como').selectOption('fijo_por_estancia');
+  await button(sheet, 'Guardar').click();
+  await expect(row(tax)).toContainText('$12.50 por estancia');
+  expect(await totalOf()).toBe('96.50');
+
+  for (const name of [tax, charge]) {
+    await row(name).click();
+    await button(sheet, 'Desactivar').click();
+    await button(sheet, 'Desactivar').click();
+    await expect(row(name)).toContainText('Desactivado');
+  }
+  expect(await totalOf()).toBe('80.00');
+});
+
+test('CA-116: an administrator manages the accounts without losing the last one', async ({ api, web }) => {
+  const username = `persona-${Date.now()}`;
+  const page = await web.open('administrador');
+  await page.goto('/#/personal');
+  const sheet = page.getByRole('dialog');
+  const row = page.locator('.row', { hasText: username });
+  const own = page.locator('.row', { hasText: 'Tu cuenta' });
+  await expect(own).toContainText('administrador');
+
+  await button(page, 'Añadir cuenta').click();
+  await sheet.getByLabel('Usuario').fill(username);
+  await sheet.getByLabel('Contraseña', { exact: true }).fill(' con espacios ');
+  await sheet.getByLabel('Repite la contraseña').fill('con espacios');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toHaveText('Las contraseñas no coinciden.');
+  await sheet.getByLabel('Contraseña', { exact: true }).fill('corta');
+  await sheet.getByLabel('Repite la contraseña').fill('corta');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toContainText('al menos 12 caracteres');
+  await sheet.getByLabel('Contraseña', { exact: true }).fill(' con espacios ');
+  await sheet.getByLabel('Repite la contraseña').fill(' con espacios ');
+  await button(sheet, 'Guardar').click();
+  await expect(row).toContainText('Recepcionista');
+  await fits(page);
+  const { body: session } = await api.login(username, ' con espacios ');
+  expect((await api.login(username, 'con espacios')).status).toBe(400);
+
+  await row.click();
+  await sheet.getByLabel('Permisos').selectOption('administrador');
+  await button(sheet, 'Guardar').click();
+  await expect(row).toContainText('Administrador');
+  expect((await api.send('GET', '/habitaciones', session.accessToken)).status).toBe(401);
+  await row.click();
+  await button(sheet, 'Desactivar').click();
+  await button(sheet, 'Desactivar').click();
+  await expect(row).toContainText('Desactivada');
+  expect((await api.login(username, ' con espacios ')).status).toBe(400);
+  await row.click();
+  await button(sheet, 'Volver a activar').click();
+  await expect(row).not.toContainText('Desactivada');
+
+  // Whoever leaves the last administrator without permissions is stopped; here, the person acts on their own account.
+  const other = await web.open(null);
+  await other.getByLabel('Usuario').fill(username);
+  await other.getByLabel('Contraseña').fill(' con espacios ');
+  await button(other, 'Entrar').click();
+  await expect(other.getByRole('heading', { name: /^Hoy,/ })).toBeVisible();
+  await other.goto('/#/personal');
+  await other.locator('.row', { hasText: 'Tu cuenta' }).click();
+  await button(other.getByRole('dialog'), 'Desactivar').click();
+  await expect(other.getByRole('dialog')).toContainText('Es tu cuenta');
+  await button(other.getByRole('dialog'), 'Desactivar').click();
+  await expect(other.getByText('Tu sesión ha terminado. Vuelve a entrar.')).toBeVisible();
+
+  const administrators = (await api.ok('GET', '/usuarios?limit=100', api.admin)).items.filter(
+    ({ role, active }) => role === 'administrador' && active,
+  );
+  expect(administrators).toHaveLength(1);
+  await own.click();
+  await sheet.getByLabel('Permisos').selectOption('recepcionista');
+  await button(sheet, 'Guardar').click();
+  await expect(sheet.getByRole('alert')).toHaveText('Debe quedar al menos un administrador activo.');
+});
+
+test('CA-117: an administrator consults the audit, and reception has no administration', async ({ api, web }) => {
+  const { room } = await api.prepareRoom(hotelDate(1), hotelDate(3));
+  await api.ok('PATCH', `/habitaciones/${room.id}`, api.admin, { location: 'Planta 3' });
+  await api.login('recepcionista', 'wrong-password');
+  const page = await web.open('administrador');
+  await page.goto('/#/auditoria');
+  const change = page.locator('.row', { hasText: `Habitación ${room.number} · Datos: ubicación` });
+  await expect(change).toContainText('Cambió una habitación');
+  await expect(change).toContainText('administrador');
+  await fits(page);
+  await page.getByLabel('Resultado').selectOption('fallido');
+  await page.getByLabel('Persona').selectOption({ label: 'recepcionista' });
+  await page.getByRole('textbox', { name: 'Desde' }).fill(hotelDate(0));
+  await page.getByRole('textbox', { name: 'Hasta' }).fill(hotelDate(0));
+  await button(page, 'Filtrar').click();
+  await expect(change).toHaveCount(0);
+  await expect(page.locator('.row').first()).toContainText('Inicio de sesión');
+  await expect(page.locator('.row').first()).toContainText('Fallido');
+  await page.getByRole('textbox', { name: 'Hasta' }).fill(hotelDate(-1));
+  await page.getByRole('textbox', { name: 'Desde' }).fill('');
+  await button(page, 'Filtrar').click();
+  await expect(page.getByText('No hay nada registrado con esos filtros.')).toBeVisible();
+
+  const reception = await web.open();
+  await reception.getByRole('link', { name: 'Más' }).click();
+  await expect(reception.getByRole('link', { name: /Lista de espera/ })).toBeVisible();
+  await expect(reception.getByRole('heading', { name: 'Administración' })).toHaveCount(0);
+  for (const section of ['cambios', 'tipos', 'impuestos', 'personal', 'auditoria']) {
+    await reception.goto(`/#/${section}`);
+    await expect(reception.getByRole('heading', { name: 'Solo para administradores' })).toBeVisible();
+  }
+});
+
 test('CA-107: an administrator is asked before a change cancels the reservation', async ({ api, web }) => {
   const { room } = await api.prepareRoom(hotelDate(1), hotelDate(10));
   const book = (from, to, name) =>
