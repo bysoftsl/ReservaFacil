@@ -854,6 +854,44 @@ Característica: Interfaz web del personal
     Cuando el personal abre la lista
     Entonces ve cuáles tienen habitación y su importe, y puede confirmarlas o retirarlas
     Y si la habitación se ocupa antes de confirmar, la solicitud sigue en espera
+
+  @CA-112 @RNF-015 @RF-032 @RF-033 @RF-034
+  Escenario: Cambios por aprobar
+    Dado un cambio sin disponibilidad pedido por recepción
+    Cuando el administrador lo rechaza, la reserva sigue igual
+    Y si lo aprueba cuando ya hay habitación, la reserva cambia
+    Y si sigue sin haberla, solo se cancela la reserva después de que el administrador lo confirme
+
+  @CA-113 @RNF-015 @RF-044 @RF-045
+  Escenario: Calendario de tarifas
+    Dado un tipo de habitación con noches con y sin tarifa
+    Cuando el personal abre las tarifas
+    Entonces distingue las noches sin tarifa
+    Y únicamente el administrador puede cambiar una noche o poner el precio de varias noches vacías
+
+  @CA-114 @RNF-015 @RF-007 @RF-008 @RF-009 @RF-010 @RF-011 @RF-012
+  Escenario: Tipos y habitaciones
+    Cuando el administrador añade, cambia, desactiva o vuelve a activar un tipo o una habitación
+    Entonces la interfaz muestra el resultado
+    Y si una regla lo impide, muestra el rechazo y no guarda nada
+
+  @CA-115 @RNF-015 @RF-047 @RF-048
+  Escenario: Impuestos y cargos
+    Dado una reserva confirmada
+    Cuando el administrador añade un impuesto y un cargo
+    Entonces se suman a los precios nuevos y el total de la reserva confirmada no cambia
+
+  @CA-116 @RNF-015 @RF-004 @RF-005 @RF-006 @RF-075
+  Escenario: Cuentas del personal
+    Cuando el administrador cambia los permisos de una cuenta o la desactiva
+    Entonces se cierran las sesiones abiertas de esa cuenta
+    Y no puede dejar el hotel sin un administrador activo
+
+  @CA-117 @RNF-015 @RF-073
+  Escenario: Consulta de la auditoría
+    Cuando el administrador filtra la auditoría por fechas, persona, acción o resultado
+    Entonces ve solo los eventos que coinciden, sin poder modificarlos
+    Y un recepcionista no puede abrir ninguna pantalla de administración
 ```
 
 ### Lista de espera y estancia

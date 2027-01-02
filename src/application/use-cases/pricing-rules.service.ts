@@ -50,8 +50,8 @@ function validateRule<T extends Omit<PricingRuleData, 'id'>>(rule: T): T {
   if (value === null) {
     throw new UnprocessableEntityException(
       rule.mode === 'porcentaje'
-        ? 'El porcentaje debe ser mayor que 0 y como maximo 100.'
-        : 'El importe debe ser mayor que cero y tener como maximo 2 decimales.',
+        ? 'El porcentaje debe ser mayor que 0 y como máximo 100.'
+        : 'El importe debe ser mayor que cero y tener como máximo 2 decimales.',
     );
   }
   if (rule.appliesToCharges && (rule.kind !== 'impuesto' || rule.mode !== 'porcentaje')) {

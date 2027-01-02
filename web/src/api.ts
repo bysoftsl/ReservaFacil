@@ -6,6 +6,11 @@ export type Room = Schemas['Habitacion'];
 export type RoomType = Schemas['TipoHabitacion'];
 export type Block = Schemas['Bloqueo'];
 export type WaitlistRequest = Schemas['SolicitudEnEspera'];
+export type ChangeRequest = Schemas['SolicitudDeCambio'];
+export type Rate = Schemas['Tarifa'];
+export type PricingRule = Schemas['ImpuestoOCargo'];
+export type Account = Schemas['Usuario'];
+export type AuditEvent = Schemas['EventoAuditoria'];
 export type Notice = Schemas['Aviso'];
 export type Movement = Schemas['Movimiento'];
 export type Balance = Schemas['Saldo'];
@@ -36,6 +41,7 @@ export interface Session {
   readonly token: string;
   /** Only to decide what to show: the API checks the permissions in every request. */
   readonly role: Role;
+  readonly accountId: string;
   readonly expiresAt: number;
 }
 
@@ -83,8 +89,8 @@ export function onSessionChange(listener: () => void): () => void {
 export async function login(username: string, password: string): Promise<void> {
   const { accessToken, expiresIn } = await request<Schemas['Token']>('POST', '/auth/login', { username, password });
   const payload = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-  const { role } = JSON.parse(atob(payload)) as { role: Role };
-  setSession({ token: accessToken, role, expiresAt: Date.now() + expiresIn * 1000 });
+  const { role, sub } = JSON.parse(atob(payload)) as { role: Role; sub: string };
+  setSession({ token: accessToken, role, accountId: sub, expiresAt: Date.now() + expiresIn * 1000 });
 }
 
 // --- Requests ------------------------------------------------------------------------------------------------------
